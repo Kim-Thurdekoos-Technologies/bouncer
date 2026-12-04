@@ -9,6 +9,8 @@
 set -uo pipefail
 # shellcheck source=scripts/tests/lib.sh
 . "$(dirname "$0")/lib.sh"
+# The script reads the commits that HEAD reaches, so the repository gets one that names nothing.
+git commit -q --allow-empty -m "The first commit"
 
 export GH_FAKE="$tmp/gh"
 mkdir -p "$tmp/bin" "$GH_FAKE"
@@ -30,6 +32,7 @@ while [ $# -gt 0 ]; do
     --parent) [ -n "$2" ] || { echo "the stand-in for gh refuses an empty --parent" >&2; exit 1; } ;;
     --body-file) body=$(cat "$2") ;;
     --add-label) label=$2 ;;
+    --reason) reason=$2 ;;
     --state) [ "$2" != all ] || all=1 ;;
     --limit) limit=$2 ;;
     --force) force=1 ;;
@@ -39,7 +42,8 @@ done
 case "$what" in
   "issue list")
     jq --argjson n "$limit" --arg all "$all" \
-      '(if $all == "" then map(select(.state == "OPEN")) else . end) | .[:$n]' "$j"
+      '(if $all == "" then map(select(.state == "OPEN")) else . end) | .[:$n]
+      | map(.stateReason = (.stateReason // ""))' "$j"
     ;;
   "issue create")
     num=$(jq 'map(.number) | (max // 0) + 1' "$j")
@@ -56,6 +60,9 @@ case "$what" in
     [ -z "${title:-}" ] || field '.title = ($v | gsub("^\\s+|\\s+$"; ""))' "$title"
     [ -z "${body:-}" ] || field '.body = $v' "$body"
     [ -z "${label:-}" ] || field '.labels += [{name: $v}]' "$label"
+    ;;
+  "issue close")
+    field '.state = "CLOSED" | .stateReason = ($v | ascii_upcase)' "$reason"
     ;;
   "label create")
     if [ -z "$force" ] && grep -qxF -- "$num" "$GH_FAKE/labels" 2> /dev/null; then exit 1; fi
@@ -305,7 +312,141 @@ ln -s "$(command -v bash)" "$(command -v dirname)" "$tmp/nojq/"
 check 1 "with no jq it refuses" env PATH="$tmp/nojq" "$(command -v bash)" scripts/issue-sync.sh
 says "jq is not installed"
 
-check 1 "nothing is ever closed, reopened, deleted, commented or unlabelled" \
-  grep -E '\[(close|reopen|delete|comment|--remove-label)\]' "$GH_FAKE/all"
+echo "closing a slice"
+check 0 "the sections above close nothing" test "$(grep -c -F '[close]' "$GH_FAKE/all")" = 0
+echo '[]' > "$GH_FAKE/issues.json"
+fresh
+scripts/issue-sync.sh > /dev/null
+cp "$GH_FAKE/issues.json" "$tmp/base.json"
+first=$(git rev-parse HEAD)
+# start: main holds only the first commit, and the epic #1 and the slices #2 and #3 are open.
+start() {
+  git checkout -q main && git reset -q --soft "$first"
+  cp "$tmp/base.json" "$GH_FAKE/issues.json"
+  : > "$GH_FAKE/log"
+}
+# say: a commit on HEAD with the message on stdin, kept as it is written.
+say() { git commit -q --allow-empty --cleanup=verbatim -F -; }
+# ran: run the script quietly, then print the numbers it closed.
+ran() { scripts/issue-sync.sh > /dev/null && closed; }
+closed() { sed -n 's/.*\[issue\] \[close\] \[\([0-9]*\)\].*/\1/p' "$GH_FAKE/log" | tr '\n' ' '; }
+reason() {
+  jq --argjson n "$1" --arg v "$2" 'map(if .number == $n then .stateReason = $v else . end)' \
+    "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+}
+start
+printf 'Read one rule\n\nCloses-slice: issues/parse/01-read.md\n' | say
+check 0 "--dry-run with a commit that closes a slice passes" sync --dry-run
+says "would close   #2  issues/parse/01-read.md  (commit $(git rev-parse --short=12 HEAD))"
+says "issue-sync: would create 0, update 0, label 0, close 1, same 3"
+check 0 "  and writes nothing" test "$(writes)" = 0
+check 0 "the run passes" sync
+says "close   #2  issues/parse/01-read.md  (commit $(git rev-parse --short=12 HEAD))"
+says "issue-sync: create 0, update 0, label 0, close 1, same 3"
+check 0 "  and closes the issue with one call, and writes nothing else" \
+  test "$(grep -x -F 'gh [issue] [close] [2] [--reason] [completed]' "$GH_FAKE/log")|$(writes)" \
+  = "gh [issue] [close] [2] [--reason] [completed]|1"
+check 0 "  so the issue is closed" test "$(issue 2 .state)" = CLOSED
+: > "$GH_FAKE/log"
+check 0 "a second run passes" sync
+says "close 0, same 3"
+check 0 "  and makes no call that writes" test "$(writes)" = 0
+start
+printf 'Read one rule\n\nSome words.\nCloses-slice: issues/parse/01-read.md\nMore words.\n\nCo-Authored-By: x\n' | say
+printf 'Again\n\nCloses-slice: issues/parse/01-read.md\n' | say
+check 0 "a line in the middle of a message, named by two commits, passes" sync
+says "close   #2  issues/parse/01-read.md  (commit $(git rev-parse --short=12 HEAD))"
+check 0 "  and closes once" test "$(closed)" = "2 "
+start
+printf 'Both\n\nCloses-slice: issues/parse/01-read.md\nCloses-slice: issues/parse/02-write.md\n' | say
+check 0 "one message that names two slices closes both" sync
+check 0 "  each once" test "$(closed)" = "2 3 "
+for line in " Closes-slice: issues/parse/01-read.md" "Closes-slice: issues/parse/01-read.md and more" \
+  "Closes-slice: issues/parse/01-read.md " "Closes-slice:  issues/parse/01-read.md" \
+  "Closes-slice:issues/parse/01-read.md" "Closes-slice: issues/parse/01-read.md"$'\r' \
+  "Closes: issues/parse/01-read.md" "closes-slice: issues/parse/01-read.md" \
+  "CLOSES-SLICE: issues/parse/01-read.md" "Closes-slice: issues/parse/epic.md" \
+  "Closes-slice: issues/parse/09-gone.md" "Closes-slice: issues/_templates/slice.md" \
+  "Closes-slice: ./issues/parse/01-read.md" "Closes-slice: issues/parse/../parse/01-read.md" \
+  "Closes-slice: issues/parse/01-read.md'; touch '$tmp/ran" "Closes-slice: \"issues/parse/01-read.md\"" \
+  "Closes-slice: issues/parse/\$(touch $tmp/ran)01-read.md" "Closes-slice: issues/parse/\`touch $tmp/ran\`.md" \
+  "Closes-slice: issues\\parse\\01-read.md" "Closes-slice: issues/parse/01-read.md\\" \
+  "Closes-slice: issues/parse/$(printf '%05000d' 1).md"; do
+  start
+  printf 'Words\n\n%s\n' "$line" | say
+  check 0 "no close for: $(printf '%q' "${line:0:80}")" test "$(ran)" = ""
+  printf '%s\n' "$line" >> "$tmp/bad"
+done
+start
+{ printf 'All\n\n' && cat "$tmp/bad" && echo "Closes-slice: issues/parse/02-write.md"; } | say
+check 0 "a message with all those lines and one good line closes only the good one" test "$(ran)" = "3 "
+check 1 "  and no line ran anything" test -e "$tmp/ran"
+start
+git checkout -q -b side
+printf 'Side\n\nCloses-slice: issues/parse/01-read.md\n' | say
+git checkout -q main
+check 0 "a commit on a branch that HEAD does not reach closes nothing" test "$(ran)" = ""
+start
+printf 'Read\n\nCloses-slice: issues/parse/01-read.md\n' | say
+reason 2 REOPENED
+check 0 "an issue a person reopened passes" sync
+says "kept    #2  issues/parse/01-read.md  reopened by a person, and a person closes it"
+says "close 0, same 3"
+check 0 "  and is not closed" test "$(closed)" = ""
+reason 2 reopened
+check 0 "  also when the reason is written in small letters" sync
+says "kept    #2  issues/parse/01-read.md  reopened by a person, and a person closes it"
+check 0 "  and is not closed" test "$(closed)" = ""
+reason 2 DUPLICATE
+check 0 "an open issue with another state reason passes" sync
+says "kept    #2  issues/parse/01-read.md  its state reason DUPLICATE is not understood, and a person closes it"
+check 0 "  and is not closed" test "$(closed)" = ""
+jq 'map(if .number == 2 then .state = "CLOSED" | .stateReason = "COMPLETED" else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "a closed issue passes" sync
+check 0 "  with no call and no line for it" test "$(writes)|$(grep -c -F '01-read.md  ' "$tmp/out")" = "0|0"
+start
+echo '[]' > "$GH_FAKE/issues.json"
+printf 'Read\n\nCloses-slice: issues/parse/01-read.md\n' | say
+check 0 "an issue made in this run passes" sync
+check 0 "  and is not closed in it" test "$(closed)" = ""
+check 0 "the next run closes it" test "$(ran)" = "2 "
+start
+printf 'Read\n\nCloses-slice: issues/parse/01-read.md\n' | say
+echo "close" > "$GH_FAKE/fail"
+check 1 "a failing close call stops the run" sync
+says "the call gh issue close 2 failed, for issues/parse/01-read.md"
+rm "$GH_FAKE/fail"
+# Copies of scripts/ and issues/ where git cannot tell which commits main holds.
+g() { git -c user.name=test -c user.email=test@example.invalid "$@"; }
+mkdir "$tmp/deep" "$tmp/plain" "$tmp/empty"
+cp -R scripts issues "$tmp/deep/"
+cp -R scripts issues "$tmp/plain/"
+cp -R scripts issues "$tmp/empty/"
+g -C "$tmp/deep" init -q -b main
+g -C "$tmp/deep" add -A
+g -C "$tmp/deep" commit -q -m "Files" -m "Closes-slice: issues/parse/01-read.md"
+g -C "$tmp/deep" commit -q --allow-empty -m "More"
+g clone -q --depth 1 "file://$tmp/deep" "$tmp/shallow"
+g -C "$tmp/empty" init -q -b main
+for where in shallow plain empty; do
+  start
+  check 0 "in a folder where git cannot tell ($where), the run passes" \
+    env GIT_CEILING_DIRECTORIES="$tmp" "$tmp/$where/scripts/issue-sync.sh"
+  says "closes not looked at:"
+  says "issue-sync: create 0, update 0, label 0, close not read, same 3"
+  check 0 "  and closes nothing" test "$(closed)" = ""
+done
+start
+check 0 "the full clone of the same commits closes the slice" \
+  env GIT_CEILING_DIRECTORIES="$tmp" "$tmp/deep/scripts/issue-sync.sh"
+check 0 "  once" test "$(closed)" = "2 "
+
+# The close calls above: 1 + 1 + 2 + 1 (all the lines) + 1 (the next run) + 1 (the call that failed) + 1 (the full
+# clone). Each has exactly this form.
+check 0 "the section calls close 8 times, each with --reason completed and nothing else" \
+  test "$(grep -c -x -E 'gh \[issue\] \[close\] \[[0-9]+\] \[--reason\] \[completed\]' "$GH_FAKE/all")|$(grep -c -F '[close]' "$GH_FAKE/all")" = "8|8"
+check 1 "nothing is ever reopened, deleted, commented or unlabelled" \
+  grep -E '\[(reopen|delete|comment|--remove-label)\]' "$GH_FAKE/all"
 
 finish issue-sync

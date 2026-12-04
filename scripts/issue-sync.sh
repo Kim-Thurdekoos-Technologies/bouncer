@@ -21,10 +21,14 @@
 #   5. It creates each missing issue, the epic before its slices, and updates a title or a body
 #      that differs.
 #   6. It puts the label no-file on each open issue that belongs to no file, unless it has it.
+#   7. It closes, as completed, the open issue of a slice when a commit that HEAD reaches has a
+#      line that reads exactly "Closes-slice: <path of the slice file>". It does not close an
+#      issue that a person reopened, nor one this run created. When the clone is shallow or git
+#      cannot read the commits, it says that closes were not looked at, and goes on.
 # The type and the parent are set only when an issue is created. When gh creates the issue and
 # then fails to set them, a later run does not repair that.
-# It never closes, reopens, deletes or comments, and never removes a label. It prints one line
-# for each file and each label, then a summary. With no issues/ folder it does nothing.
+# It closes only in step 7. It never reopens, deletes or comments, and never removes a label. It
+# prints one line for each file, each label and each close, then a summary. With no issues/ folder it does nothing.
 #
 # Every call to gh goes through hub(), so that scripts/tests/issue-sync.sh can put a stand-in in
 # its place. A gh call that fails stops the run at once. Running it again is safe. On its first
@@ -71,9 +75,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # One line for each issue: number, state, has the label, the path its last line names (or
-# nothing), and the title and the compared body in base64.
+# nothing), the title and the compared body in base64, and the state reason.
 # shellcheck disable=SC2016 # This is jq, and each $ in it is jq's.
-hub issue list --state all --limit "$MAX_ISSUES" --json number,title,body,state,labels > "$tmp/json" \
+hub issue list --state all --limit "$MAX_ISSUES" --json number,title,body,state,labels,stateReason > "$tmp/json" \
   || die "the call gh issue list failed. Nothing was written."
 jq -r --arg label "$LABEL" --arg pre "$PRE" --arg post "$POST" '
   .[] | ((.body // "") | gsub("\r"; "") | sub("\\s+\\z"; "")) as $b
@@ -81,7 +85,7 @@ jq -r --arg label "$LABEL" --arg pre "$PRE" --arg post "$POST" '
   | [.number, .state, any(.labels[]; .name == $label),
      (if ($l | startswith($pre) and endswith($post)) and ($l | length) > ($pre + $post | length)
       then $l[($pre | length):($l | length) - ($post | length)] else "" end),
-     (.title | @base64), ($b | @base64)] | @tsv' "$tmp/json" > "$tmp/issues" \
+     (.title | @base64), ($b | @base64), (.stateReason // "")] | @tsv' "$tmp/json" > "$tmp/issues" \
   || die "jq could not read the list that gh issue list gave. Nothing was written."
 [ "$(grep -c . "$tmp/issues")" -lt "$MAX_ISSUES" ] \
   || die "$MAX_ISSUES issues came back, the limit, so some may be missing. Nothing was written."
@@ -115,7 +119,7 @@ while read -r f; do
     creates=$((creates + 1))
     echo "create - $f $i"
   else
-    IFS=$'\t' read -r num _ _ _ was_t was_b <<< "$row"
+    IFS=$'\t' read -r num _ _ _ was_t was_b _ <<< "$row"
     if [ "$was_t $was_b" = "$t64 $(b64 "$(cat "$tmp/$i.body")")" ]; then
       echo "same $num $f $i"
     else
@@ -138,6 +142,45 @@ if [ -n "$need" ]; then
       "The types are: ${have//$'\n'/, }. Add one in the organisation's settings, under Planning, Issue types. Nothing was written."
   done
 fi
+
+# Step 7 is decided here, from the table read at the start, before anything is written. A
+# commit that HEAD reaches closes a slice when a line of its message reads exactly
+# "Closes-slice: <path>". The message comes from outside, so a path counts only when it has the
+# form of a slice file and is, letter for letter, one of the slices this run listed. Any other
+# line is skipped without a word. "close" lines go to the file close, "kept" lines say why not.
+# When git cannot tell which commits HEAD reaches, no_close says why, and nothing is closed.
+no_close="" so="so the script cannot tell which commits main holds"
+if [ "$(git rev-parse --is-inside-work-tree 2> /dev/null)" != true ]; then
+  no_close="this folder is not a git work tree, $so"
+elif [ "$(git rev-parse --is-shallow-repository 2> /dev/null)" != false ]; then
+  no_close="the clone is shallow, $so"
+elif ! git -c log.showSignature=false log -z --format='%H%n%B' --grep='^Closes-slice: ' HEAD \
+  > "$tmp/commits" 2> /dev/null; then
+  no_close="git log failed, $so"
+fi
+: > "$tmp/named"
+if [ -z "$no_close" ]; then
+  while IFS= read -r -d '' commit; do
+    hash=${commit%%$'\n'*}
+    [[ "$hash" =~ ^[0-9a-f]{40,64}$ ]] || continue
+    while IFS= read -r line; do
+      p=${line#Closes-slice: }
+      if [ "$p" != "$line" ] && [[ "$p" =~ ^issues/[a-z0-9][a-z0-9-]*/[0-9][0-9]-[a-z0-9][a-z0-9-]*\.md$ ]]; then
+        printf '%s\t%s\n' "$p" "${hash:0:12}"
+      fi
+    done <<< "${commit#*$'\n'}"
+  done < "$tmp/commits" > "$tmp/named"
+fi
+# The newest commit that names a slice comes first, and only it counts. A slice whose issue
+# this run creates has no number yet, so the next run closes it.
+awk -F '\t' 'FILENAME == ARGV[1] { split($0, w, " "); if (w[1] != "create") num[w[3]] = w[2]; next }
+  FILENAME == ARGV[2] { state[$1] = $2; why[$1] = $7; next }
+  ($1 in num) && !seen[$1]++ && state[num[$1]] == "OPEN" {
+    n = num[$1]
+    if (why[n] == "") print "close", n, $1, $2
+    else if (tolower(why[n]) == "reopened") print "kept", n, $1, "reopened by a person, and a person closes it"
+    else print "kept", n, $1, "its state reason " why[n] " is not understood, and a person closes it"
+  }' "$tmp/plan" "$tmp/issues" "$tmp/named" > "$tmp/close"
 
 updates=0 same=0 labels=0 epic=""
 while read -r what num f i; do
@@ -179,4 +222,19 @@ while read -r num; do
     || die "the call gh issue edit $num --add-label $LABEL failed."
   printf '%s%-7s #%s  %s\n' "$dry" label "$num" "$LABEL"
 done < "$tmp/label"
-echo "issue-sync: ${dry}create $creates, update $updates, label $labels, same $same"
+closes=0
+if [ -n "$no_close" ]; then
+  closes="not read"
+  echo "closes not looked at: $no_close."
+fi
+while read -r what num f why; do
+  if [ "$what" = kept ]; then
+    printf '%-7s #%s  %s  %s\n' kept "$num" "$f" "$why"
+    continue
+  fi
+  closes=$((closes + 1))
+  [ -n "$dry" ] || hub issue close "$num" --reason completed > /dev/null \
+    || die "the call gh issue close $num failed, for $f."
+  printf '%s%-7s #%s  %s  (commit %s)\n' "$dry" close "$num" "$f" "$why"
+done < "$tmp/close"
+echo "issue-sync: ${dry}create $creates, update $updates, label $labels, close $closes, same $same"

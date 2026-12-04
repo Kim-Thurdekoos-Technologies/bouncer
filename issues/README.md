@@ -14,8 +14,21 @@ the check, and she accepts them by merging.
 
 The files are the text. The issues on GitHub are the status: open, closed, and progress. Never
 edit an issue on GitHub. The job overwrites its text from `main`. Change the file instead, in a
-pull request. Closing an issue is a person's act. Do not rename or renumber a file whose issue
-is open: the issue belongs to the file by its path, and the job refuses to run.
+pull request. Do not rename or renumber a file whose issue is open: the issue belongs to the file
+by its path, and the job refuses to run.
+
+Closing an issue is a person's act, with one exception. When a commit on `main` has a line that
+reads exactly `Closes-slice: issues/<epic>/<NN>-<slug>.md`, the job closes that slice's issue
+as completed. The line is the whole line: no space before it, one space after the colon, and
+nothing after the path. Mia asked for this on 4 December 2026. The planning session proposed
+this form, and Mia accepts it by merging.
+
+- An issue that a person reopened stays a person's to close. The job prints that it kept it.
+- An epic, and a slice whose work is done outside this repository, are closed by hand.
+- It works for merge commits. It has not been tried with a squash merge.
+- The job reads the commits with git. The workflow makes a shallow checkout today, so the job
+  prints that closes were not looked at, until a person changes it to fetch the full history.
+- The job runs only after a merge that changes `issues/`, or by hand. A close waits for that.
 
 **The job.** `.github/workflows/issues.yml` runs on a merge to `main` that changes `issues/`,
 or by hand with `dry_run`. The check is a step of the checks (`scripts/ci.sh`).
