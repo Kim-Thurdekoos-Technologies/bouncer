@@ -58,10 +58,10 @@ check 1 "refused when the test passes already, whatever the printed summary says
 says "passes already"
 cargo_will 4
 check 1 "refused when no test of that name ran" rg red adds tests/adds.rs
-says "No test named"
+says "no test named"
 cargo_will 0 0 0 0
 check 1 "refused when the run ends with 0 and the report holds no test" rg red adds tests/adds.rs
-says "No test named"
+says "no test named"
 cargo_will 100 2 1 0
 check 1 "refused when more than one test matched" rg red adds tests/adds.rs
 says "2 tests"
@@ -73,6 +73,9 @@ cargo nextest run 2> /dev/null
 cargo_will 100
 check 1 "refused when the run wrote no report, though an older report shows one failure" rg red adds tests/adds.rs
 says "report"
+cargo_will 100 1 0 1
+check 1 "refused when the report counts an error and not a failure" rg red adds tests/adds.rs
+says 'errors "1"'
 cargo_will 94
 check 1 "refused on an exit code that it does not know" rg red adds tests/adds.rs
 says "exit code 94"
@@ -110,7 +113,7 @@ check 1 "refused when the test still fails" rg green adds
 says "still fails"
 cargo_will 4
 check 1 "refused when no test ran" rg green adds
-says "No test named"
+says "no test named"
 cargo_will 101
 check 1 "refused when the build failed" rg green adds
 check 0 "none of these added a green" test "$(rg list)" = "red only        adds"
@@ -130,8 +133,8 @@ check 0 "a red is recorded, and the path is taken from where the caller stands" 
   sh -c 'cd src && ../scripts/redgreen.sh red "$1" lib.rs' sh "$odd"
 check 0 "the path is kept from the top of the repository" \
   grep -qF -- "${t}src/lib.rs${t}$odd" .bouncer-dev/redgreen/*
-check 0 "the name reached cargo as one word, with its backslash, bracket and comma escaped" \
-  grep -qxF -- "$asked [test(=it's \$(touch pwned); \"q\" * \\\\ \\) \\, <&|>)]" "$CARGO_FAKE/log"
+check 0 "the name reached cargo as one word, with each backslash, closing bracket and comma escaped" \
+  grep -qxF -- "$asked [test(=it's \$(touch pwned\\); \"q\" * \\\\ \\) \\, <&|>)]" "$CARGO_FAKE/log"
 check 0 "nothing in the name was run" test ! -e pwned -a ! -e src/pwned
 echo other > tests/other.rs
 cargo_will 0 1 0 0
