@@ -12,8 +12,7 @@ meant to run any workflow, and the proposal is the first one.
 The checking module is one module of Bouncer. The name Bouncer first meant this module alone.
 Something an AI made goes in, a locked list of rules is held against it, and it comes out only
 when the checks that count have passed or a named person has allowed an exception.
-[PLAN.md](PLAN.md) plans to build the checking module first, in a stage that is still a
-proposal.
+[PLAN.md](PLAN.md) plans to build the checking module first, in a stage that is still a proposal.
 
 **Nothing of the engine is built yet.** The workspace holds a skeleton: one library crate
 and one command that only prints its version. What exists is the ground to build on: the
@@ -61,6 +60,7 @@ work. They are not a design for Bouncer.
 | `just agent-rm <name>` | Removes a worktree that is clean and pushed. |
 | `just pr --title <t> --body-file <f>` | Opens the pull request for this branch, on top of the newest open one. |
 | `just stack` | Lists the open pull requests, each stack from the bottom to the top. |
+| `just issue-check` | Checks the issue files in `issues/` against the form in `issues/README.md`. |
 
 "The checks" are the steps in `scripts/ci.sh`: format, spelling, clippy with warnings as
 errors, the tests, the doc tests, the dependency rules, and the tests of the guards, of the agent launcher and of the stack tool. The
@@ -76,8 +76,7 @@ watcher, `just ci`, the pre-push hook and GitHub all run that one file.
    it judged (`scripts/tree-hash.sh`). When you report that the checks pass, give the hash.
    A pass for another tree says nothing about this one.
 3. **Quote raw output.** When you say a command passed or failed, show what it printed. The
-   logs are in `.bouncer-dev/ci/<tree>/`. A sentence of yours about the output is not
-   evidence.
+   logs are in `.bouncer-dev/ci/<tree>/`. A sentence of yours about the output is not evidence.
 4. **Small changes.** One purpose for each branch and each pull request, and about 400 lines
    added and removed at most. The merge review returns SPLIT above that.
 5. **Tests come with the code.** Every behavior you add has a test that fails when the
@@ -119,10 +118,10 @@ Review rules, for any reviewer, human or AI:
 PLAN.md                The plan: the stages of the work, in order, and the state of each.
 crates/bouncer-core/   The types and the rules of judgement. Pure: no files, no network, no clock.
 crates/bouncer-cli/    The `bouncer` command. Thin: it reads arguments and calls the library.
-scripts/               ci.sh, watch.sh, status.sh, tree-hash.sh, review-evidence.sh, setup.sh,
-                       agent.sh, guard.sh, stack.sh, redgreen.sh, and their tests in tests/
+scripts/               The scripts behind the commands and the hooks, with their tests in tests/
 docs/                  The description of the checking module, the UI and backend design rules,
                        the Stage Manager sketches Mia liked, development.md, research/ and adr/
+issues/                The issue files. A job on GitHub will file them. It is not built yet.
 .claude/               The merge-review skill, its two subagents, and the two hooks
 .githooks/             The pre-commit and pre-push hooks that `just setup` installs
 .github/               The workflows, Dependabot, the code owners, and the pull request template
@@ -182,11 +181,13 @@ for the work on Bouncer.
   an instruction and not a lock. Keep it.
 - The pre-push hook refuses a push when there are changes that are not committed, or when
   the checks do not pass on what is being pushed. Do not skip it with `--no-verify`.
-- Open every pull request with `just pr`. A fixed rule in `scripts/stack.sh` puts it on top
-  of the newest open pull request that no bot wrote and that no other one sits on, or on
-  `main` when none is open. It merges that base into your branch first when the branch does
-  not hold it yet. Never choose the base by hand. `--onto <branch>` is only for when Mia
-  says so.
+- Open every pull request with `just pr`. A fixed rule in `scripts/stack.sh` puts it on top of
+  the newest open pull request that no bot wrote and that no other one sits on, or on `main`
+  when none is open. It merges that base into your branch first when the branch does not hold
+  it yet. Never choose the base by hand. `--onto <branch>` is only for when Mia says so.
+- An issue on GitHub is made from a file in `issues/`, written in a pull request. Never create or
+  edit an issue by hand or with `gh`. Start work only on a slice whose file is on `main`: Mia's
+  merge is the word. Say where the work stands in the pull request, not in issue comments.
 - A commit message says what changed and why, in plain sentences.
 - Decisions that are hard to undo get a short record in `docs/adr/`. A record written by an
   agent is marked "Proposed" until Mia accepts it.
