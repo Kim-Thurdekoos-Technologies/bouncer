@@ -1,8 +1,15 @@
 name: issues
 
-# Files the issue files in issues/ as issues on GitHub, after a merge to main. The script
-# checks the form first and writes nothing when the check fails. Started by hand, it only
-# prints what it would do, unless dry_run is switched off.
+# Files the issue files in issues/ as issues on GitHub. It runs after a merge to main that
+# changes issues/ or the two scripts. It also runs when an issue is opened, edited, reopened or
+# loses a label. That run labels an issue with no file, and overwrites an edit that keeps the last
+# line of the body. It does not undo an edit that takes that line away. If the title is still
+# that of the file, the run refuses, and its message says the way out. If the title changed
+# too, the run files a new issue and labels the old one.
+# The script checks the form first and writes nothing when the check fails. Started by hand, it
+# only prints what it would do, unless dry_run is switched off.
+# Its own edits and labels start no run. GitHub starts no workflow for an event that a job
+# makes with its own GITHUB_TOKEN.
 on:
   push:
     branches: [main]
@@ -13,6 +20,8 @@ on:
         description: Print what would be done and write nothing
         type: boolean
         default: true
+  issues:
+    types: [opened, edited, reopened, unlabeled]
 
 permissions:
   contents: read
