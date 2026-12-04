@@ -248,7 +248,7 @@ one it's tests", by the same mechanism as in Stage Manager.
   test output to a decision model and asks whether a "done when" line of the plan holds.
   Neither runs as a check on GitHub today. Which one she means, or both, is not confirmed.
 - **The sheet of stage 4 has a row for each:** H1, recommended as fix, and H4, recommended as
-  drop. Her words came after the sheet.
+  drop. The session that wrote the sheet did not know of her words.
 - **It rests on question 2 of the sheet:** whether a model's answer may stop work, or only
   advise. A step inside `judge / verdict` stops a merge. A separate check that the rule does
   not require is advice.
