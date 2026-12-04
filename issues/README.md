@@ -17,8 +17,8 @@ edit an issue on GitHub. The job overwrites its text from `main`. Change the fil
 pull request. Closing an issue is a person's act. Do not rename or renumber a file whose issue
 is open: the issue belongs to the file by its path, and the job refuses to run.
 
-**Not built yet.** The job on GitHub does not exist, so no issue is filed from these files yet.
-The check is not a step of the judge, so a person or an agent runs it by hand.
+**The job.** `.github/workflows/issues.yml` runs on a merge to `main` that changes `issues/`,
+or by hand with `dry_run`. The check is a step of the checks (`scripts/ci.sh`).
 
 ## The form
 

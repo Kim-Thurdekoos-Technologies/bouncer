@@ -48,6 +48,10 @@ case "$what" in
     field '.body = $v' "$body"
     if [ -e "$GH_FAKE/print" ]; then cat "$GH_FAKE/print"; else echo "https://example.invalid/issues/$num"; fi
     ;;
+  "api graphql")
+    if [ -s "$GH_FAKE/types.json" ]; then cat "$GH_FAKE/types.json"; exit; fi
+    jq -R . "$GH_FAKE/types" | jq -s '{data: {repository: {issueTypes: {nodes: map({name: .})}}}}'
+    ;;
   "issue edit")
     [ -z "${title:-}" ] || field '.title = ($v | gsub("^\\s+|\\s+$"; ""))' "$title"
     [ -z "${body:-}" ] || field '.body = $v' "$body"
@@ -62,9 +66,10 @@ esac
 EOF
 chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH"
+printf '%s\n' Task Epic Bug > "$GH_FAKE/types"
 
 sync() { scripts/issue-sync.sh "$@"; }
-writes() { grep -v -c -F '[issue] [list]' "$GH_FAKE/log"; }
+writes() { grep -v -c -e '\[issue\] \[list\]' -e '\[api\] \[graphql\]' "$GH_FAKE/log"; }
 calls() { grep -c . "$GH_FAKE/log"; }
 # made_with TITLE TEXT: the call that made the issue TITLE holds TEXT.
 made_with() { grep -F "[create] [--title] [$1]" "$GH_FAKE/log" | grep -qF -- "$2"; }
@@ -229,6 +234,51 @@ check 0 "13 new files in two epics pass: the check bounds how many there are" sy
 check 0 "  and 13 issues were made" test "$(jq length "$GH_FAKE/issues.json")" = 13
 check 0 "  each slice under its own epic" test "$(sed -n 's/.*\[Task\] \[--parent\] \[\([0-9]*\)\].*/\1/p' \
   "$GH_FAKE/log" | uniq -c | awk '{ printf "%s:%s ", $1, $2 }')" = "1:1 10:3 "
+
+echo "the issue types"
+fresh
+creates() { grep -c -F '[create]' "$GH_FAKE/log"; }
+for dry in "" --dry-run; do
+  echo '[]' > "$GH_FAKE/issues.json"
+  : > "$GH_FAKE/log"
+  printf '%s\n' Task Bug Feature > "$GH_FAKE/types"
+  check 1 "with no type Epic and an epic to create, ${dry:-a run} refuses" sync $dry
+  says "the issue type Epic does not exist"
+  says "The types are: Task, Bug, Feature. Add one in the organisation's settings, under Planning, Issue types."
+  check 0 "  and nothing was created" test "$(creates)" = 0
+done
+jq -n --arg b "$(foot epic.md)" '[{number: 1, title: "Read the rules", body: $b, state: "OPEN", labels: []}]' \
+  > "$GH_FAKE/issues.json"
+printf '%s\n' Epic Bug Tasks > "$GH_FAKE/types"
+: > "$GH_FAKE/log"
+check 1 "with no type Task and only slices to create, it refuses" sync
+says "the issue type Task does not exist"
+check 0 "  and nothing was created" test "$(creates)" = 0
+echo '[]' > "$GH_FAKE/issues.json"
+check 1 "with no type Task and an epic and slices to create, it refuses" sync
+says "the issue type Task does not exist"
+jq -n --arg b "$(foot epic.md)" '[{number: 1, title: "Read the rules", body: $b, state: "OPEN", labels: []}]' \
+  > "$GH_FAKE/issues.json"
+printf '%s\n' Epic Task > "$GH_FAKE/types"
+: > "$GH_FAKE/log"
+check 0 "with both types, it creates the slices" sync
+check 0 "  two of them" test "$(creates)" = 2
+: > "$GH_FAKE/types"
+: > "$GH_FAKE/log"
+check 0 "with nothing to create, a missing type does not refuse" sync
+check 0 "  and the types are not read" test "$(grep -c -F '[graphql]' "$GH_FAKE/log")" = 0
+echo '[]' > "$GH_FAKE/issues.json"
+printf '%s\n' Task Epic Bug > "$GH_FAKE/types"
+echo "issueTypes" > "$GH_FAKE/fail"
+check 1 "a failing call for the types refuses" sync
+says "the call gh api graphql for the issue types failed"
+check 0 "  and nothing was created" test "$(creates)" = 0
+rm "$GH_FAKE/fail"
+echo '{"data": {"repository": null}}' > "$GH_FAKE/types.json"
+check 1 "an answer with no types in it refuses" sync
+says "jq could not read the issue types"
+check 0 "  and nothing was created" test "$(creates)" = 0
+rm "$GH_FAKE/types.json"
 
 echo "when gh fails"
 echo '[]' > "$GH_FAKE/issues.json"
