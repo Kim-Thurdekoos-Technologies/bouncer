@@ -14,7 +14,8 @@ the check, and she accepts them by merging.
 
 The files are the text. The issues on GitHub are the status: open, closed, and progress. Never
 edit an issue on GitHub. The job overwrites its text from `main`. Change the file instead, in a
-pull request.
+pull request. Closing an issue is a person's act. Do not rename or renumber a file whose issue
+is open: the issue belongs to the file by its path, and the job refuses to run.
 
 **Not built yet.** The job on GitHub does not exist, so no issue is filed from these files yet.
 The check is not a step of the judge, so a person or an agent runs it by hand.
@@ -22,27 +23,34 @@ The check is not a step of the judge, so a person or an agent runs it by hand.
 ## The form
 
 An epic is a folder `issues/<epic>/` with `epic.md` and its slices, `01-<slug>.md`,
-`02-<slug>.md` and so on, in the order of work. A name is lowercase letters, digits and
-hyphens, and starts with a letter or a digit. This README and any path part that starts with
-`_` are skipped. Any other name is a problem, and so is a symbolic link in a part that is
+`02-<slug>.md` and so on, in the order of work. Two slices of one epic may not share a number.
+Gaps in the numbers are allowed. A name is lowercase letters, digits and hyphens, and starts
+with a letter or a digit. This README, a file named `.DS_Store` and any path part that starts
+with `_` are skipped. Any other name is a problem, and so is a symbolic link in a part that is
 not skipped. `_templates/` holds a template for each kind.
 
 Line 1 is `# Title`: 70 characters at most, no full stop at the end, and no other file has the
-same title. Then these headings, in this order, and no others:
+same title. Capital and small letters count as the same when titles are compared. Then these
+headings, in this order, and no others:
 
 - Epic: Outcome, Decision, Done when, Not in this epic, Open questions for Mia.
 - Slice: Outcome, Done when, Not in this slice, Read first.
 
-"Outcome" is one paragraph of 30 words at most, with no list. "Decision" is one paragraph of 40
-words at most. Every other section is a list: each line starts with `- `, or with two spaces
-to go on from the item above. An epic has 3 to 6 items in "Done when", 1 to 5 in "Not in this
-epic" and 1 to 3 questions. A slice has 1 to 5 in "Done when", 1 to 3 in "Not in this slice"
-and 1 to 5 in "Read first". Each "Done when" item of a slice names a test, a command or a check
-in backticks. After the title an epic has 200 words at most and a slice 150. No code fences.
-An epic holds 10 slices at most, and the folder holds 2 epics at most.
+"Outcome" is one paragraph of 30 words at most, and "Decision" one paragraph of 40 words at
+most. Neither holds a list item. Every other section is a list: each line starts with `- `, or
+with two spaces to go on from the item above. An epic has 3 to 6 items in "Done when", 1 to 5
+in "Not in this epic" and 1 to 3 questions. A slice has 1 to 5 in "Done when", 1 to 3 in "Not
+in this slice" and 1 to 5 in "Read first". Each "Done when" item of a slice names a test, a
+command or a check in backticks, and the backticks must hold more than blank space.
+
+Leaving out the title and the headings, an epic has 200 words at most and a slice 150. An epic
+file has 2000 bytes at most and a slice file 1500. No line holds three backticks or three
+tildes in a row, anywhere. No file holds a control character other than a tab, so a carriage return is a
+problem too. An epic holds 10 slices at most, and the folder holds 2 epics at most.
 
 ## What goes where
 
 One epic is for one module, or for one slice through all the modules. One slice is for one pull
-request. Slices are written just before they are built. When an epic's issue is closed, a later
-pull request removes its folder.
+request, except a slice whose work is done outside this repository. Such a slice says so, and a
+person closes its issue by hand. Slices are written just before they are built. When an epic's
+issue is closed, a later pull request removes its folder.

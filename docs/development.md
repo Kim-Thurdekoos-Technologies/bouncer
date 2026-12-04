@@ -192,6 +192,11 @@ Three guards keep work in the worktrees:
 Only branch rules on GitHub cannot be skipped from this machine. They are set. The section
 "GitHub" below says what they hold and what they do not.
 
+One more guard is not about worktrees: it keeps agents from filing issues by hand.
+`.claude/hooks/issue-guard.sh` refuses a command for Claude's Bash tool that holds `gh issue
+create` or `gh issue new`, even as words in text. It cannot stop a variable in place of `gh`,
+`gh api`, a `gh` alias, a script that calls `gh`, or a session started elsewhere.
+
 A session that was started in the main checkout has no worktree. The edit guard lets it
 write only to `.bouncer-dev/` there, until its current folder is inside a worktree. The stop
 hook judges the checkout a session was started in. It follows a session into a worktree only
@@ -269,12 +274,13 @@ the printed summary, and it refuses any outcome it does not know.
 ## Issue files
 
 `just issue-check` (`scripts/issue-check.sh [DIR]`) checks the form of the issue files in
-`issues/`: one folder for each epic, with `epic.md` and at most 10 slices named `01-<slug>.md`
-and so on. Each file must have the fixed headings, a short unique title and short text, and
-every "Done when" item of a slice names a test, a command or a check in backticks. The limits
-are constants at the top of the script. It prints one line for each problem, then PASS or
-FAIL. With no folder named and no `issues/` folder, it passes. A named folder that is not
-there fails.
+`issues/`: at most 2 folders, one for each epic, each with `epic.md` and at most 10 slices
+named `01-<slug>.md` and so on. A finished epic's folder is removed after its issue is closed.
+Each file must have the fixed headings, a short unique title and short text, and every "Done
+when" item of a slice names a test, a command or a check in backticks. The full form is in
+[issues/README.md](../issues/README.md). The limits are constants at the top of the script. It
+prints one line for each problem, then PASS or FAIL. With no folder named and no `issues/`
+folder, it passes. A named folder that is not there fails.
 
 Mia accepted this way of filing issues on 4 December 2026 ("Yes I accept the price We'll
 implement your recommendations."). The limits are a proposal of the session that built the
@@ -283,6 +289,22 @@ check, and she accepts them by merging.
 `scripts/tests/issue-check.sh` tests it on folders that it builds in a temporary place. That
 test is not a step of `scripts/ci.sh` yet. The judge keeps its own copy of that file, so a
 person changes the judge first and then adds the step. Until then, run the test by hand.
+
+`scripts/issue-sync.sh [--dry-run]` files each issue file as an issue on GitHub. It runs the
+check first and refuses when it fails. It creates each missing issue, the epic as an Epic and
+each slice as a Task under its epic, and updates a title or a body that has changed. The last
+line of each body names its file, and that line is how the script finds the issue again. An
+open issue that belongs to no file gets the label `no-file`. It never closes, reopens or
+deletes an issue. It is meant to run on GitHub after each merge to `main`, in a job that does
+not exist yet, so there is no `just` command for it. It has not run against GitHub.
+An issue belongs to its file by the file's path, so a file whose issue is open is not renamed
+or renumbered. A file with no issue whose title is that of an open issue refuses the run. The
+message says the way out: put the old name back, or close that issue on GitHub and the next run
+files a new one. The issue types Epic and Task must exist in the organisation before the first
+run. Nobody has checked that they do.
+`--dry-run` prints what it would do and writes nothing. Its test,
+`scripts/tests/issue-sync.sh`, uses a stand-in for `gh`. It is not a step of `scripts/ci.sh`
+yet, for the same reason as the test of the check.
 
 ## Merge review
 
