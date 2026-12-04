@@ -38,8 +38,11 @@ on 4 December 2026. Its form is a proposal of the planning session, and Mia acce
 merging. A pull request works on a slice when one of its commits has the line
 `Closes-slice: <path>`, as above. The comment names the commit on `main` that finishes the
 slice and the open pull requests that work on it. The comment is the job's: an edit made there
-is overwritten. When the job may not read pull requests, it prints that statuses were not
-written.
+is overwritten. Only a comment that the account running the job wrote counts as the status
+comment. When an issue has a status comment of another account and none of the job's own, the
+job writes no status there until a person deletes that comment. So if the account that runs the
+job changes, delete its old status comments. When the job may not read pull requests, it prints
+that statuses were not written.
 
 **The job.** `.github/workflows/issues.yml` runs the script on `main`, and the workflow file
 says when. A run gives an open issue with no file the label `no-file`, and it overwrites an edit

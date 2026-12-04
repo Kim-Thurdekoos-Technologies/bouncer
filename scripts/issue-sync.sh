@@ -43,8 +43,11 @@
 #      says who closed it. It makes the comment, edits it in place when its text differs, and
 #      leaves it when it is the same. A comment counts only when it starts with MARK and the
 #      account that runs the job wrote it (gh's viewerDidAuthor). One that another account wrote
-#      is never edited; the run prints how many there are. With more than one of its own, it
-#      keeps the oldest up to date. gh reads only the first 100 comments of an issue and the
+#      is never edited; the run prints how many there are. When an issue has such a comment and
+#      none of the job's own, the job writes no status there until a person removes it. So if the
+#      account that runs the job changes, its old status comments count as another account's,
+#      and it writes none on those issues until a person deletes them. With more than one of its
+#      own, it keeps the oldest up to date. gh reads only the first 100 comments of an issue and the
 #      first 100 commits of a pull request. So no status is decided for an issue with 100
 #      comments, and none is written when a pull request has 100 commits. Epics, and issues
 #      this run created, get none. When the open pull requests cannot be read, it writes no
@@ -77,6 +80,8 @@ MAX_ISSUES=1000
 MAX_PRS=30
 # gh reads the first 100 commits of each pull request and the first 100 comments of each issue.
 MAX_COMMITS=100 MAX_COMMENTS=100
+# A status comment lists at most this many pull requests, then says how many more there are.
+MAX_LISTED=5
 LABEL=no-file
 # Step 7 reads the commits this ref reaches, so a run on a branch closes nothing for its work.
 MAIN_REF=refs/remotes/origin/main
@@ -147,7 +152,7 @@ dup=$(awk -F '\t' '$4 != "" { n[$4]++; who[$4] = who[$4] " #" $1 }
 [ -z "$dup" ] || die "the issues${dup#*:} all end with the line of ${dup%%:*}. Nothing was written."
 # Step 8 reads the open pull requests: one line for each line of each commit message, oldest
 # commit first, "number<tab>line". This is the one gh call that may fail and the run goes on,
-# because the job's token cannot read pull requests today. Then no status is written, since one
+# because the job's token may not have the right to read pull requests. Then no status is written, since one
 # that says no pull request is open could be false. no_status says why.
 no_status=""
 # shellcheck disable=SC2016 # This is jq, and each $ in it is jq's.
@@ -157,9 +162,13 @@ elif ! prs=$(jq length "$tmp/prs.json" 2> /dev/null) || ! jq -r '.[] | .number a
   | (.messageHeadline // "") + "\n" + (.messageBody // "") | split("\n")[] | "\($n)\t\(.)"' \
   "$tmp/prs.json" > "$tmp/prs" 2> /dev/null; then
   no_status="jq could not read the list that gh pr list gave"
+elif ! [[ "$prs" =~ ^[0-9]+$ ]]; then
+  no_status="gh pr list printed no list"
 elif [ "$prs" -ge "$MAX_PRS" ]; then
   no_status="$MAX_PRS pull requests came back, the limit, so some may be missing"
-elif [ "$(jq '[.[].commits | length] | max // 0' "$tmp/prs.json")" -ge "$MAX_COMMITS" ]; then
+elif ! most=$(jq '[.[].commits | length] | max // 0' "$tmp/prs.json") || ! [[ "$most" =~ ^[0-9]+$ ]]; then
+  no_status="jq could not count the commits of the pull requests"
+elif [ "$most" -ge "$MAX_COMMITS" ]; then
   no_status="a pull request came back with $MAX_COMMITS commits, the limit, so some may be missing"
 fi
 
@@ -286,16 +295,18 @@ if [ -z "$no_status" ]; then
         # shellcheck disable=SC2016 # The backticks are Markdown.
         printf -- '- Commit `%s` on `main` finishes this slice.%s\n' "$hash" "$end"
       fi
-      head -n 5 "$tmp/prs.of" | while read -r n; do
+      head -n "$MAX_LISTED" "$tmp/prs.of" | while read -r n; do
         printf -- '- Pull request #%s is open.\n' "$n"
       done
-      if [ "$k" -gt 5 ]; then echo "- And $((k - 5)) more open pull requests."; fi
+      if [ "$k" -gt "$MAX_LISTED" ]; then echo "- And $((k - MAX_LISTED)) more open pull requests."; fi
       if [ -z "$hash$no_close" ] && [ "$k" = 0 ]; then echo "- No open pull request names this slice."; fi
       # shellcheck disable=SC2016 # The backticks are Markdown.
       if [ -n "$no_close" ]; then echo '- The commits on `main` were not read in this run.'; fi
     } > "$tmp/s$num"
-    if [ "$count" = 0 ]; then
-      if [ -n "$hash" ] || [ "$k" != 0 ]; then echo "comment $num $f - 0 $foreign"; else echo "none $num $f - 0 $foreign"; fi
+    if [ "$count" = 0 ] && [ "$foreign" != 0 ]; then
+      echo "blocked $num $f - 0 $foreign"
+    elif [ "$count" = 0 ]; then
+      if [ -n "$hash" ] || [ "$k" != 0 ]; then echo "comment $num $f - 0 0"; else echo "none $num $f - 0 0"; fi
     elif [ "$(b64 "$(cat "$tmp/s$num")")" = "$had" ]; then
       echo "same $num $f - $((count - 1)) $foreign"
     else
@@ -371,12 +382,14 @@ while read -r what num f cid others foreign; do
     continue
   fi
   if [ "$foreign" != 0 ]; then
-    printf '%-7s #%s  %s\n' foreign "$num" "$foreign comment(s) with the marker that this account did not write. The job leaves them."
+    msg="$foreign comment(s) with the marker that this account did not write. The job leaves them."
+    [ "$what" != blocked ] || msg="$msg It writes no status for this issue until a person removes them."
+    printf '%-7s #%s  %s\n' foreign "$num" "$msg"
   fi
   if [ "$others" != 0 ]; then
     printf '%-7s #%s  %s\n' marker "$num" "has $others other comment(s) with the marker. The job keeps the oldest up to date and deletes none."
   fi
-  if [ "$what" = same ] || [ "$what" = none ]; then continue; fi
+  case "$what" in same | none | blocked) continue ;; esac
   statuses=$((statuses + 1))
   if [ -n "$dry" ]; then
     :
