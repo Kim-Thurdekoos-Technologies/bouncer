@@ -350,8 +350,10 @@ Set on GitHub, as the planning session read it there on 4 December 2026 (UTC):
   `Swatinem/rust-cache`, each pinned by hash.
 
 The token in the sandbox can read runs and issues since 4 December 2026 (record 0003). To
-read the verdict from the sandbox, `gh run list` gives the id of the run, and `gh run view
-<id> --json jobs` shows `judge / verdict` and its result. `gh pr checks` is still refused.
+read the verdict from the sandbox, take the run of the commit at the head of the pull request,
+`gh run list --commit <sha> --workflow ci.yml`, then `gh run view <id> --json jobs`. A run
+that has not completed is not a verdict. Record 0003 names the form that was tried.
+`gh pr checks` is still refused.
 
 Still to do by hand:
 

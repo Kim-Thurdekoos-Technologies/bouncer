@@ -1,7 +1,7 @@
 # 0003 The sandbox token reads runs and issues
 
 **Status:** Proposed. Written by Claude on 2026-12-04. Mia already made the change on GitHub
-on 2026-12-04. What is proposed is this written account of it. It changes point 4 of the
+on 2026-12-04. What is proposed is this written account of it. It adds to point 4 of the
 decision in record 0002.
 
 ## Context
@@ -9,9 +9,10 @@ decision in record 0002.
 Record 0002 gives the builders in the sandbox a narrow token that may write code and open
 pull requests. With it, a session in the sandbox could not see the result of `judge / verdict`,
 the runs of the job that files issues, or the issues. On 4 December 2026 Mia pasted that
-output into the session that built the issue tooling eight times. That session proposed to
-let the token read more. Mia answered "Okay yes lets change this permission" at about 21:06
-UTC, made the change herself on GitHub, and said "done" at about 21:20 UTC.
+output into the session that built the issue tooling ten times, between 20:43 and 21:06 UTC.
+That session proposed to let the token read more. Mia answered "Okay yes lets change this
+permission" at about 21:06 UTC, made the change herself on GitHub, and said "done" at about
+21:20 UTC.
 
 ## Decision
 
@@ -28,14 +29,18 @@ The session checked these from the sandbox right after, at about 21:20 UTC, with
   `gh run view <id> --json jobs`.
 - **Reads still refused.** `gh pr checks` and the REST list of check runs for a commit
   answer "Resource not accessible by personal access token".
-- **How to read the verdict.** `gh run list` gives the id of a run. `gh run view <id>
-  --json jobs` shows `judge / checks`, `judge / workflows` and `judge / verdict` with their
-  results. It showed all three "completed success" for pull requests 38 and 39.
+- **How to read the verdict.** A result belongs to one commit. Take the run of the commit at
+  the head of the pull request: `gh run list --commit <sha> --workflow ci.yml`, then
+  `gh run view <id> --json jobs`. A run that has not completed is not a verdict. The session
+  did not try `--commit`. It used `gh run list --branch <branch> --workflow ci.yml --json
+  databaseId,headSha` and matched headSha with the head commit. That way it read
+  `judge / verdict` "completed success" for pull requests 38 (d488326) and 39 (77d2355).
 - **Writes still refused.** Adding a label to issue 34 answered 403. The repository
   `bouncer-judge` still answers 404.
-- **The cost, named to Mia before she chose.** A builder can now read the log of a run of
-  the judge. The log of run 47423426196 has 699 lines, and 7 of them hold the word
-  `bouncer-judge`. A builder still cannot open the judge's files.
+- **The cost, named to Mia before she chose.** Record 0002 says under "What this stops" that a
+  builder "cannot read or write the judge". Now a builder cannot open the judge's files, and
+  can read the logs of its runs. The log of run 47423426196 has 699 lines, and 7 of them hold
+  the word `bouncer-judge`.
 
 ## Not checked
 
