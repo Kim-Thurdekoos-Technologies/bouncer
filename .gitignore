@@ -6,3 +6,8 @@
 .env
 .env.*
 .claude/settings.local.json
+
+# The running record. Mia chose on 2026-12-03 to keep these two files in the main checkout on
+# her Mac and out of the repository, so that an entry needs no pull request.
+/LOG.md
+/HANDOFF.md
