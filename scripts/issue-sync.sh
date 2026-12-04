@@ -9,11 +9,16 @@
 #   2. It reads every issue. When 1000 come back, it refuses: it cannot know that it saw all.
 #   3. It finds the issue of each file: the issue whose body ends with the line that names that
 #      file. Bodies are compared with carriage returns removed and blank space at the end cut.
-#   4. It refuses when it would create more than MAX_CREATE issues, or when a file with no issue
-#      has the title of an open issue.
+#      Any issue that ends with that line counts, whoever wrote it. Whether to check the writer
+#      is to be decided before a job runs this.
+#   4. It refuses when two issues end with the line of one file, or when a file with no issue
+#      has the title of an open issue. The limits of scripts/issue-check.sh bound what one run
+#      can create: 2 epics and 20 slices.
 #   5. It creates each missing issue, the epic before its slices, and updates a title or a body
 #      that differs.
 #   6. It puts the label no-file on each open issue that belongs to no file, unless it has it.
+# The type and the parent are set only when an issue is created. When gh creates the issue and
+# then fails to set them, a later run does not repair that.
 # It never closes, reopens, deletes or comments, and never removes a label. It prints one line
 # for each file and each label, then a summary. With no issues/ folder it does nothing.
 #
@@ -29,7 +34,6 @@
 set -euo pipefail
 export LC_ALL=C
 
-MAX_CREATE=11
 MAX_ISSUES=1000
 LABEL=no-file
 
@@ -43,8 +47,9 @@ usage() {
 }
 hub() { gh "$@" < /dev/null; }
 b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+# The last line of each body is PRE, the path of the file, then POST.
 # shellcheck disable=SC2016 # The backticks are Markdown.
-footer() { printf '_This text is kept in `%s` on `main`. An edit made here is overwritten._' "$1"; }
+PRE='_This text is kept in `' POST='` on `main`. An edit made here is overwritten._'
 
 case "$#:${1:-}" in
   0:) dry="" ;;
@@ -66,14 +71,19 @@ trap 'rm -rf "$tmp"' EXIT
 # shellcheck disable=SC2016 # This is jq, and each $ in it is jq's.
 hub issue list --state all --limit "$MAX_ISSUES" --json number,title,body,state,labels > "$tmp/json" \
   || die "the call gh issue list failed. Nothing was written."
-jq -r '
+jq -r --arg label "$LABEL" --arg pre "$PRE" --arg post "$POST" '
   .[] | ((.body // "") | gsub("\r"; "") | sub("\\s+\\z"; "")) as $b
-  | [.number, .state, any(.labels[]; .name == "no-file"),
-     ([$b | capture("(^|\n)_This text is kept in `(?<p>[^`\n]+)` on `main`\\. An edit made here is overwritten\\._\\z") | .p][0] // ""),
+  | ($b | split("\n") | last // "") as $l
+  | [.number, .state, any(.labels[]; .name == $label),
+     (if ($l | startswith($pre) and endswith($post)) and ($l | length) > ($pre + $post | length)
+      then $l[($pre | length):($l | length) - ($post | length)] else "" end),
      (.title | @base64), ($b | @base64)] | @tsv' "$tmp/json" > "$tmp/issues" \
   || die "jq could not read the list that gh issue list gave. Nothing was written."
 [ "$(grep -c . "$tmp/issues")" -lt "$MAX_ISSUES" ] \
   || die "$MAX_ISSUES issues came back, the limit, so some may be missing. Nothing was written."
+dup=$(awk -F '\t' '$4 != "" { n[$4]++; who[$4] = who[$4] " #" $1 }
+  END { for (p in n) if (n[p] > 1) print p ":" who[p] }' "$tmp/issues" | sort | head -n 1)
+[ -z "$dup" ] || die "the issues${dup#*:} all end with the line of ${dup%%:*}. Nothing was written."
 
 # The plan: one line for each file, "what number path", the epic of a folder before its slices.
 for d in issues/*/; do
@@ -84,14 +94,15 @@ creates=0 i=0
 while read -r f; do
   i=$((i + 1))
   title=$(head -n 1 "$f" | tr -d '\r')
-  printf '%s' "${title#\# }" > "$tmp/$i.title"
+  title=${title#\# }
+  printf '%s' "${title%"${title##*[![:space:]]}"}" > "$tmp/$i.title"
   rest=$(tail -n +2 "$f" | tr -d '\r' | sed '/[^[:space:]]/,$!d')
-  printf '%s\n\n%s\n' "${rest%"${rest##*[![:space:]]}"}" "$(footer "$f")" > "$tmp/$i.body"
+  printf '%s\n\n%s%s%s\n' "${rest%"${rest##*[![:space:]]}"}" "$PRE" "$f" "$POST" > "$tmp/$i.body"
   t64=$(b64 "$(cat "$tmp/$i.title")")
   row=$(awk -F '\t' -v p="$f" '$4 == p { print; exit }' "$tmp/issues")
   if [ -z "$row" ]; then
     clash=$(awk -F '\t' -v t="$t64" '$2 == "OPEN" && $5 == t { print "#" $1; exit }' "$tmp/issues")
-    [ -z "$clash" ] || die "$f has no issue, and its title is that of the open issue $clash. Nothing was written."
+    [ -z "$clash" ] || die "$f has no issue, and its title is that of the open issue $clash. Close or rename that issue, or put back the last line of its body. Nothing was written."
     creates=$((creates + 1))
     echo "create - $f $i"
   else
@@ -103,8 +114,6 @@ while read -r f; do
     fi
   fi
 done < "$tmp/files" > "$tmp/plan"
-[ "$creates" -le "$MAX_CREATE" ] \
-  || die "it would create $creates issues, the limit is $MAX_CREATE. Nothing was written."
 awk -F '\t' 'NR == FNR { file[$0] = 1; next } $2 == "OPEN" && $3 == "false" && !($4 in file) { print $1 }' \
   "$tmp/files" "$tmp/issues" > "$tmp/label"
 
