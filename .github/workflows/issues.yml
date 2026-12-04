@@ -1,8 +1,14 @@
 name: issues
 
-# Files the issue files in issues/ as issues on GitHub, after a merge to main. The script
-# checks the form first and writes nothing when the check fails. Started by hand, it only
-# prints what it would do, unless dry_run is switched off.
+# Files the issue files in issues/ as issues on GitHub. It runs after a merge to main that
+# changes issues/ or the two scripts. It also runs when an issue is opened, edited, reopened or
+# loses a label, so that an open issue with no file gets its label in that run and not at the
+# next merge. Every such run is the full run of scripts/issue-sync.sh, as after a merge. The
+# header of that script says what a run does with each issue.
+# The script checks the form first and writes nothing when the check fails. Started by hand, it
+# only prints what it would do, unless dry_run is switched off.
+# Its own edits and labels start no run. GitHub starts no workflow for an event that a job
+# makes with its own GITHUB_TOKEN.
 on:
   push:
     branches: [main]
@@ -13,6 +19,8 @@ on:
         description: Print what would be done and write nothing
         type: boolean
         default: true
+  issues:
+    types: [opened, edited, reopened, unlabeled]
 
 permissions:
   contents: read
