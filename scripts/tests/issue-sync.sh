@@ -208,6 +208,53 @@ says "its title is that of open issue #6. An issue belongs to its file by the fi
 says "Do not rename or renumber a file whose issue is open: put the old name back"
 check 0 "  and nothing was written" test "$(writes)" = "$before"
 
+echo "a run when an issue was opened or edited by hand"
+echo '[]' > "$GH_FAKE/issues.json"
+fresh
+check 0 "the files are filed" sync
+jq '. + [{number: 9, title: "By hand", body: "Words", state: "OPEN", labels: []}]' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 0 "an issue opened by hand, with no file, passes" sync
+says "label   #9  no-file"
+check 0 "  and only the label is written: it is made, and put on #9" \
+  test "$(writes):$(grep -c -F '[edit] [9] [--add-label] [no-file]' "$GH_FAKE/log")" = "2:1"
+was=$(issue 2 .body)
+jq --arg b "Changed by hand.
+
+$(foot 01-read.md)" 'map(if .number == 2 then .body = $b else . end)' "$GH_FAKE/issues.json" \
+  > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 0 "a body changed by hand passes" sync
+says "update  #2  issues/parse/01-read.md"
+check 0 "  and the file's text is written back" test "$(issue 2 .body)" = "$was"
+jq 'map(if .number == 2 then .body = "Changed by hand." else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 1 "an open issue that lost its last line and kept the file's title refuses" sync
+says "issues/parse/01-read.md has no issue, and its title is that of open issue #2."
+check 0 "  and nothing was written" test "$(writes)" = 0
+jq 'map(if .number == 2 then .body = "Changed by hand." | .title = "New by hand" else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 0 "an open issue that lost its last line and its title passes" sync
+says "create  issues/parse/01-read.md"
+says "label   #2  no-file"
+check 0 "  and #2 keeps the hand-made text" \
+  test "$(issue 2 .title)|$(issue 2 .body)" = "New by hand|Changed by hand."
+check 0 "  and three calls write: the new issue, the label made and the label put on #2" \
+  test "$(writes)" = 3
+check 0 "  and the new issue is a task under the epic" \
+  made_with "Read one rule" "[--type] [Task] [--parent] [1]"
+# The stand-in gave number 10 to the issue that the step before filed for 01-read.md.
+jq 'map(if .number == 10 then .body = "Changed by hand." | .state = "CLOSED" else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 0 "a closed issue that lost its last line, with the file's title, passes" sync
+says "create  issues/parse/01-read.md"
+check 0 "  and the closed one is not edited and gets no label" \
+  test "$(grep -c -F '[edit] [10]' "$GH_FAKE/log")|$(issue 10 '.labels | length')" = "0|0"
+
 echo "the label"
 fresh
 jq -n --arg a "$(foot 09-gone.md)" --arg b "$(foot 01-read.md)" \

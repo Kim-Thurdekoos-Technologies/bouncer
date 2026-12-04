@@ -295,8 +295,10 @@ each slice as a Task under its epic, and updates a title or a body that has chan
 line of each body names its file, and that line is how the script finds the issue again. An
 open issue that belongs to no file gets the label `no-file`. It never closes, reopens or
 deletes an issue. The job `.github/workflows/issues.yml` runs it on GitHub after a merge to
-`main` that changes `issues/`, so there is no `just` command for it. It first ran there on
-4 December 2026.
+`main` that changes `issues/`, and when an issue is opened, edited, reopened or loses a label.
+So there is no `just` command for it. It first ran there on 4 December 2026. Its own edits and
+labels start no run, because GitHub starts no workflow for an event that a job makes with its
+own token.
 An issue belongs to its file by the file's path, so a file whose issue is open is not renamed
 or renumbered. A file with no issue whose title is that of an open issue refuses the run. The
 message says the way out: put the old name back, or close that issue on GitHub and the next run

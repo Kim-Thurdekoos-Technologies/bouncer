@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Files the issue files in issues/ as issues on GitHub, and keeps their text up to date. The job
-# .github/workflows/issues.yml runs it on GitHub, on main, after a merge.
+# .github/workflows/issues.yml runs it on GitHub, on main, after a merge, and when an issue is
+# opened, edited, reopened or loses a label.
 #
 #   scripts/issue-sync.sh [--dry-run]   --dry-run prints what it would do and writes nothing
 #
@@ -9,8 +10,8 @@
 #   2. It reads every issue. When 1000 come back, it refuses: it cannot know that it saw all.
 #   3. It finds the issue of each file: the issue whose body ends with the line that names that
 #      file. Bodies are compared with carriage returns removed and blank space at the end cut.
-#      Any issue that ends with that line counts, whoever wrote it. Whether to check the writer
-#      is to be decided before a job runs this.
+#      Any issue that ends with that line counts, whoever wrote it. A job runs this since
+#      4 December 2026, and it still does not check the writer. Whether it should is not decided.
 #      So a file whose issue is open must not be renamed or renumbered.
 #   4. It refuses when two issues end with the line of one file, or when a file with no issue
 #      has the title of an open issue, as a renamed file does. The message says the way out:
