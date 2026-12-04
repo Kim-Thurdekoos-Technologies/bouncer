@@ -48,9 +48,8 @@
 #      first 100 commits of a pull request. So no status is decided for an issue with 100
 #      comments, and none is written when a pull request has 100 commits. Epics, and issues
 #      this run created, get none. When the open pull requests cannot be read, it writes no
-#      status and says so.
-#      The form of the comment is a proposal of the planning session, and Mia accepts it by
-#      merging.
+#      status and says so. --dry-run prints the text it would write. The form of the comment
+#      is a proposal of the planning session, and Mia accepts it by merging.
 # The type and the parent are set only when an issue is created. When gh creates the issue and
 # then fails to set them, a later run does not repair that.
 # It closes only in step 7 and comments only in step 8. It never reopens or deletes an issue or a
@@ -388,5 +387,6 @@ while read -r what num f cid others foreign; do
       || die "the call gh api PATCH for comment $cid failed, for $f."
   fi
   printf '%s%-7s #%s  %s\n' "$dry" status "$num" "$f"
+  if [ -n "$dry" ]; then sed 's/^/    /' "$tmp/s$num"; fi
 done < "$tmp/status"
 echo "issue-sync: ${dry}create $creates, update $updates, label $labels, close $closes, status $statuses, same $same"
