@@ -12,6 +12,8 @@ The private judge resolves the same authorized slice and planning revision throu
   `assignment::resolves_each_event`
 - An unassigned implementation change or mixed planning and implementation change cannot pass.
   `assignment::enforces_scope`
+- Only an approved retirement of a complete closed epic can remove its planning files.
+  `assignment::validates_retirement`
 
 ## Not in this slice
 

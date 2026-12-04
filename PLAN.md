@@ -235,31 +235,20 @@ owns.
 
 ## Asked for by Mia, and not yet in a stage
 
-Mia asked for both on 4 December 2026. Her full words are in `HANDOFF.md`. Neither is planned
-in detail, because each waits on an answer of hers.
+Mia asked for both on 4 December 2026. Her full words are in `HANDOFF.md`.
 
 ### A grading matrix that GitHub runs as a check
 
 She asked that Bouncer "run a ai grading bot matrix as test that will be used by github as a
 one it's tests", by the same mechanism as in Stage Manager.
 
-- **Stage Manager has two tools that fit.** One grades the code against a locked list of
-  requirements, where a test claims a check by its id. It asks no model. The other gives raw
-  test output to a decision model and asks whether a "done when" line of the plan holds.
-  Neither runs as a check on GitHub today. Which one she means, or both, is not confirmed.
-- **The sheet of stage 4 has a row for each:** H1, recommended as fix, and H4, recommended as
-  drop. The session that wrote the sheet did not know of her words.
-- **It rests on question 2 of the sheet:** whether a model's answer may stop work, or only
-  advise. A step inside `judge / verdict` stops a merge. A separate check that the rule does
-  not require is advice.
-- **What it needs before it can be built:** a list of requirements for Bouncer itself, which
-  Mia locks; a place for the lock where the builder cannot write, which is the judge
-  repository; and a way for a Rust test to claim a check. If a model is asked, it also needs a
-  key on GitHub in a job that runs no code of the pull request, and a limit on cost.
-- **The old tools are not copied as they are.** A review found that each could be made to pass
-  by the work it graded.
-- **Where it would go, as a proposal:** the design in stage 4, and the first build in stage 5,
-  as a step of the judge.
+Mia chose a private decision model for the slice gate. Each approved “Done when” sentence is
+the criterion and every item needs a yes inside `judge / verdict`. The epic and all its
+slices are written before implementation. The provider, permission to send private evidence,
+budget and calibration reviewer remain open. The separate tool in which tests claim locked
+requirements by ID is outside this decision.
+
+See the [contract](docs/done-when-contract.md) and the [implementation epic](issues/done-when/epic.md).
 
 ### The shape diff comment on a pull request
 
