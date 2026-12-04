@@ -148,7 +148,8 @@ Three guards keep work in the worktrees:
 | `scripts/guard.sh commit` (pre-commit) | A commit on `main`, and in the sandbox any commit in the main checkout. | `git commit --no-verify`, a fast-forward `git merge`, `git branch -f`. |
 | `scripts/guard.sh push` (pre-push) | A push that changes `main` on the remote. | `git push --no-verify`. |
 
-Only branch rules on GitHub cannot be skipped from this machine. They are not set yet.
+Only branch rules on GitHub cannot be skipped from this machine. They are set. The section
+"GitHub" below says what they hold and what they do not.
 
 A session that was started in the main checkout has no worktree. The edit guard lets it
 write only to `.bouncer-dev/` there, until its current folder is inside a worktree. The stop
@@ -202,8 +203,8 @@ FIXES, DO NOT MERGE, SPLIT or CANNOT ASSESS.
 
 ## GitHub
 
-The repository has no remote yet. These files are ready for when it has one. **None of the
-workflows has been run on GitHub.**
+The repository is on GitHub, at `Kim-Thurdekoos-Technologies/bouncer`, and it is private. Both
+workflows in the table have run there, on GitHub's own machines.
 
 | File | What it does |
 |---|---|
@@ -215,19 +216,35 @@ workflows has been run on GitHub.**
 Every action is pinned to a commit and not to a tag, and the workflows may only read the
 repository.
 
-To do by hand once the repository is on GitHub:
+Set on GitHub, as the planning session read it there on 4 December 2026 (UTC):
 
-1. **Branch rules for `main`.** Require a pull request, require the check `ci-ok`, and
-   block force pushes. On a private repository this needs GitHub Pro or Team.
-2. **Automatic review of pull requests by Claude.** There are two ways, and the choice is
+- **Branch rules for `main`.** A change comes only through a pull request. Its commits are
+  signed. The check `ci-ok` must pass. No approval is required. Nobody can bypass the rules.
+  The branch need not be up to date with `main`. On a private repository this needs GitHub
+  Pro or Team.
+- **Merging.** Mia merges each pull request by hand. A merged branch is deleted, and merging
+  by rebase is off.
+- **Who pushes.** Every session uses Mia's own GitHub credential. There is no separate account
+  for agents. So GitHub cannot tell her from an agent, and "an agent never merges" is an
+  instruction and not a lock.
+- **Actions.** The repository runs only GitHub's own actions, `taiki-e/install-action` and
+  `Swatinem/rust-cache`, each pinned by hash.
+
+Still to do by hand:
+
+1. **Automatic review of pull requests by Claude.** There are two ways, and the choice is
    open. The managed Claude Code Review app needs a Claude Team or Enterprise plan and no
    workflow file. The `anthropics/claude-code-action` workflow needs a secret, either
    `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. No such workflow is in this repository
    yet, because it spends money on every pull request and needs that choice first.
-3. **A runner on your own server.** GitHub's own runners for private repositories have two
-   cores. A self-hosted runner on the server keeps warm caches and uses every core. Use it
-   only while the repository is private, because a pull request runs its code on that
-   machine.
+
+A runner on Mia's own server is no longer suggested. That server no longer exists, and the
+checks run on GitHub's own machines.
 
 Not available to a private repository without a paid plan above Team, so left out: the merge
-queue, CodeQL, the dependency review action, and secret scanning.
+queue, CodeQL and the dependency review action.
+
+Secret scanning is left out for another reason. This page said before that it needs a plan
+above Team. A review on 4 December 2026 read on GitHub's pages that it is a paid extra on the
+Team plan, at 19 dollars a month for each person who commits. It has not been bought. The
+writer of this paragraph did not check GitHub's pages.

@@ -5,19 +5,34 @@ is one set of instructions and not two. Keep it under 200 lines.
 
 ## What this is
 
-Bouncer is a verification engine. Something an AI made goes in, a locked list of rules is held
-against it, and it comes out only when the checks that count have passed or a named person
-has allowed an exception. It is written in Rust and will be used as one command that returns
-a verdict file.
+Bouncer is the whole rewrite of Stage Manager in Rust. Mia said so on 3 December 2026, and
+called it a greenfield rewrite. It is to be a modular backend that a UI can be built on. It is
+meant to run any workflow, and the proposal is the first one.
+
+The checking module is one module of Bouncer. The name Bouncer first meant this module alone.
+Something an AI made goes in, a locked list of rules is held against it, and it comes out only
+when the checks that count have passed or a named person has allowed an exception.
+[PLAN.md](PLAN.md) plans to build the checking module first, in a stage that is still a
+proposal.
 
 **Nothing of the engine is built yet.** The workspace holds a skeleton: one library crate
 and one command that only prints its version. What exists is the ground to build on: the
 checks, the watcher, the review procedure and this file.
 
+[PLAN.md](PLAN.md) has the order of the work and the state of each stage. `HANDOFF.md` and
+`LOG.md` are the running record: where the work stands, what Mia decided, and what happened.
+The record is kept in the main checkout on Mia's Mac. It is not in the repository, so a
+worktree does not have it. When you need the record and cannot read it, ask.
+
+**The white room.** Builders never open Stage Manager's code, and the folder `proj-mgmt` is
+not to be read. This is a working rule and not a decision of Mia's. The planning session took
+it on 3 December 2026, after Mia twice asked what it thought. Mia can change it.
+
 [docs/verification-engine-2026-12-03.md](docs/verification-engine-2026-12-03.md) describes
-the engine in nine parts and 52 subparts. It describes and decides nothing. Do not treat a
-line in it as a requirement. Mia decides what is built and in what order. When a task leaves
-open how the engine should behave, stop and ask. Do not fill the gap from that page.
+the checking module in nine parts and 52 subparts, and calls it "the verification engine". It
+describes and decides nothing. Do not treat a line in it as a requirement. Mia decides what is
+built and in what order. When a task leaves open how the engine should behave, stop and ask.
+Do not fill the gap from that page.
 
 [docs/ui-design-rules.md](docs/ui-design-rules.md) and
 [docs/backend-design-rules.md](docs/backend-design-rules.md) are Mia's general rules for a web
@@ -101,14 +116,18 @@ Review rules, for any reviewer, human or AI:
 ## Layout
 
 ```
+PLAN.md                The plan: the stages of the work, in order, and the state of each.
 crates/bouncer-core/   The types and the rules of judgement. Pure: no files, no network, no clock.
 crates/bouncer-cli/    The `bouncer` command. Thin: it reads arguments and calls the library.
-scripts/               ci.sh, watch.sh, status.sh, tree-hash.sh, review-evidence.sh, setup.sh
-docs/                  The description of the engine, the UI and backend design rules,
-                       the Stage Manager sketches Mia liked, development.md, and adr/
-.claude/               The merge-review skill, its two subagents, and the stop hook
-.github/               The workflows, Dependabot, and the pull request template
+scripts/               ci.sh, watch.sh, status.sh, tree-hash.sh, review-evidence.sh, setup.sh,
+                       agent.sh, guard.sh, stack.sh, and their tests in tests/
+docs/                  The description of the checking module, the UI and backend design rules,
+                       the Stage Manager sketches Mia liked, development.md, research/ and adr/
+.claude/               The merge-review skill, its two subagents, and the two hooks
+.githooks/             The pre-commit and pre-push hooks that `just setup` installs
+.github/               The workflows, Dependabot, the code owners, and the pull request template
 .bouncer-dev/          Check results and review evidence. Not in git. Safe to delete.
+HANDOFF.md, LOG.md     The running record. Not in git. Only in the main checkout on Mia's Mac.
 ```
 
 New crates go in `crates/` and are named `bouncer-<part>`. Add one when a part needs
@@ -148,15 +167,21 @@ for the work on Bouncer.
 
 - Work in your own worktree, made by `just agent <name>`. Nobody edits the main checkout or
   another agent's worktree. A hook refuses such an edit, and `scripts/guard.sh` refuses a
-  commit in the main checkout and any push that changes `main`.
+  commit in the main checkout and any push that changes `main`. The one exception is the
+  running record, which the planning session keeps in the main checkout.
 - Work on a branch. Never commit to `main`, never force-push, never merge a pull request.
-  Merging is a person's decision.
+  Merging is a person's decision, and Mia merges each pull request by hand. GitHub lets a
+  change into `main` only through a pull request whose commits are signed and whose check
+  `ci-ok` passes, so sign every commit. GitHub asks for no approval. Every session uses Mia's
+  own GitHub credential, so GitHub cannot tell her from an agent. "Never merge" is therefore
+  an instruction and not a lock. Keep it.
 - The pre-push hook refuses a push when there are changes that are not committed, or when
   the checks do not pass on what is being pushed. Do not skip it with `--no-verify`.
 - Open every pull request with `just pr`. A fixed rule in `scripts/stack.sh` puts it on top
-  of the newest open pull request that no bot wrote, or on `main` when none is open, and
-  merges that base into your branch first. Never choose the base by hand. `--onto <branch>`
-  is only for when Mia says so.
+  of the newest open pull request that no bot wrote and that no other one sits on, or on
+  `main` when none is open. It merges that base into your branch first when the branch does
+  not hold it yet. Never choose the base by hand. `--onto <branch>` is only for when Mia
+  says so.
 - A commit message says what changed and why, in plain sentences.
 - Decisions that are hard to undo get a short record in `docs/adr/`. A record written by an
   agent is marked "Proposed" until Mia accepts it.
