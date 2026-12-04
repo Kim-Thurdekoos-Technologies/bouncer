@@ -21,7 +21,7 @@ cat > "$tmp/bin/gh" << 'EOF'
 line=$({ printf 'gh'; printf ' [%s]' "$@" | tr '\n' ' '; echo; })
 echo "$line" >> "$GH_FAKE/log"
 echo "$line" >> "$GH_FAKE/all"
-what="$1 $2" num=${3:-} j="$GH_FAKE/issues.json" all="" limit=30 force=""
+what="$1 $2" num=${3:-} j="$GH_FAKE/issues.json" all="" limit=30 force="" json=""
 # A call that holds the text in the file fail, when there is one, fails.
 [ ! -s "$GH_FAKE/fail" ] || [[ "$*" != *"$(cat "$GH_FAKE/fail")"* ]] || exit 1
 put() { jq "$@" "$j" > "$j.new" && mv "$j.new" "$j"; }
@@ -37,14 +37,27 @@ while [ $# -gt 0 ]; do
     --state) [ "$2" != all ] || all=1 ;;
     --limit) limit=$2 ;;
     --force) force=1 ;;
+    --json) json=$2 ;;
   esac
   shift
 done
 case "$what" in
   "issue list")
-    jq --argjson n "$limit" --arg all "$all" \
+    # Like the real gh, it prints only the fields that --json names. A stored issue that has no
+    # stateReason prints "": on the real repository, gh issue list --json stateReason printed
+    # "stateReason":"" for an open issue that was never closed (the orchestrator ran it on
+    # 4 December 2026).
+    [ -n "$json" ] || { echo "the stand-in for gh wants --json for issue list" >&2; exit 1; }
+    for f in ${json//,/ }; do
+      case "$f" in
+        number | title | body | state | labels | stateReason) ;;
+        *) echo "the stand-in for gh does not know the field $f" >&2; exit 1 ;;
+      esac
+    done
+    jq --argjson n "$limit" --arg all "$all" --arg fields "$json" \
       '(if $all == "" then map(select(.state == "OPEN")) else . end) | .[:$n]
-      | map(.stateReason = (.stateReason // ""))' "$j"
+      | map(.stateReason = (.stateReason // "")) | ($fields | split(",")) as $f
+      | map(with_entries(select(.key as $k | $f | index($k))))' "$j"
     ;;
   "issue create")
     num=$(jq 'map(.number) | (max // 0) + 1' "$j")
