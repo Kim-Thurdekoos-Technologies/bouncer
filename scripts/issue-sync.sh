@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Files the issue files in issues/ as issues on GitHub, and keeps their text up to date. The job
-# .github/workflows/issues.yml runs it on GitHub, on main, after a merge.
+# .github/workflows/issues.yml runs it on GitHub, on main, after a merge, and when an issue is
+# opened, edited, reopened or loses a label.
 #
 #   scripts/issue-sync.sh [--dry-run]   --dry-run prints what it would do and writes nothing
 #
@@ -9,8 +10,8 @@
 #   2. It reads every issue. When 1000 come back, it refuses: it cannot know that it saw all.
 #   3. It finds the issue of each file: the issue whose body ends with the line that names that
 #      file. Bodies are compared with carriage returns removed and blank space at the end cut.
-#      Any issue that ends with that line counts, whoever wrote it. Whether to check the writer
-#      is to be decided before a job runs this.
+#      Any issue that ends with that line counts, whoever wrote it. A job runs this since
+#      4 December 2026, and it still does not check the writer. Whether it should is not decided.
 #      So a file whose issue is open must not be renamed or renumbered.
 #   4. It refuses when two issues end with the line of one file, or when a file with no issue
 #      has the title of an open issue, as a renamed file does. The message says the way out:
@@ -21,20 +22,22 @@
 #   5. It creates each missing issue, the epic before its slices, and updates a title or a body
 #      that differs.
 #   6. It puts the label no-file on each open issue that belongs to no file, unless it has it.
-#   7. It closes, as completed, the open issue of a slice when a commit that HEAD reaches has a
-#      line that reads exactly "Closes-slice: <path of the slice file>". It does not close an
-#      issue that a person reopened, nor one this run created. When the clone is shallow or git
-#      cannot read the commits, it says that closes were not looked at, and goes on.
+#   7. It closes, as completed, the open issue of a slice when a commit that origin/main reaches
+#      has a line that reads exactly "Closes-slice: <path of the slice file>". On GitHub the
+#      job checks out main, so origin/main is the newest commit of main. It does not close an
+#      issue that a person reopened, also in the run that the reopen starts, nor one this run
+#      created. When there is no origin/main, the clone is shallow or git cannot read the
+#      commits, it says that closes were not looked at, and goes on.
 #   8. It keeps one status comment on the issue of each slice, open or closed: the comment whose
-#      first line is MARK. It says which commit on main finishes the slice, and which open pull
-#      requests name it in a line "Closes-slice: <path>", each with its note from a line
-#      "Slice-note: <text>" when the note may be shown. It makes the comment when there is
-#      something to say, edits it in place when its text differs, and leaves it when it is the
-#      same. Any comment that starts with MARK counts, whoever wrote it. Whether to check the
-#      writer is not decided. With more than one, it keeps the oldest up to date. Epics, and
-#      issues this run created, get none. When the open pull requests cannot be read, it writes
-#      no status and says so. --dry-run prints the text it would write. The form of the comment
-#      is a proposal of the planning session, and Mia accepts it by merging.
+#      first line is MARK. It says which commit that origin/main reaches finishes the slice
+#      (step 7), and which open pull requests name it in a line "Closes-slice: <path>", each with
+#      its note from a line "Slice-note: <text>" when the note may be shown. It makes the comment
+#      when there is something to say, edits it in place when its text differs, and leaves it
+#      when it is the same. Any comment that starts with MARK counts, whoever wrote it. Whether
+#      to check the writer is not decided. With more than one, it keeps the oldest up to date.
+#      Epics, and issues this run created, get none. When the open pull requests cannot be read,
+#      it writes no status and says so. --dry-run prints the text it would write. The form of the
+#      comment is a proposal of the planning session, and Mia accepts it by merging.
 # The type and the parent are set only when an issue is created. When gh creates the issue and
 # then fails to set them, a later run does not repair that.
 # It closes only in step 7 and comments only in step 8. It never reopens or deletes an issue or a
@@ -57,6 +60,8 @@ export LC_ALL=C
 MAX_ISSUES=1000
 MAX_PRS=100
 LABEL=no-file
+# Step 7 reads the commits this ref reaches, so a run on a branch closes nothing for its work.
+MAIN_REF=refs/remotes/origin/main
 # The first line of the status comment of a slice's issue (step 8).
 MARK='<!-- issue-sync: status. The job keeps this comment. An edit made here is overwritten. -->'
 # A note is shown only when it is 1 to 120 of these characters and starts and ends with no space.
@@ -72,7 +77,8 @@ usage() {
 }
 hub() { gh "$@" < /dev/null; }
 # named LINE: true when LINE reads exactly "Closes-slice: <path>" and the path has the form of a
-# slice file, and then p is the path. Steps 7 and 8 both use it.
+# slice file, and then p is the path. Steps 7 and 8 both use it. The pattern follows NAME in
+# scripts/issue-check.sh. The real guard is that the path must be one of the slices this run listed.
 named() {
   p=${1#Closes-slice: }
   [ "$p" != "$1" ] && [[ "$p" =~ ^issues/[a-z0-9][a-z0-9-]*/[0-9][0-9]-[a-z0-9][a-z0-9-]*\.md$ ]]
@@ -187,17 +193,19 @@ if [ -n "$need" ]; then
 fi
 
 # Step 7 is decided here, from the table read at the start, before anything is written. A
-# commit that HEAD reaches closes a slice when a line of its message reads exactly
+# commit that MAIN_REF reaches closes a slice when a line of its message reads exactly
 # "Closes-slice: <path>". The message comes from outside, so a path counts only when it has the
 # form of a slice file and is, letter for letter, one of the slices this run listed. Any other
 # line is skipped without a word. "close" lines go to the file close, "kept" lines say why not.
-# When git cannot tell which commits HEAD reaches, no_close says why, and nothing is closed.
+# When git cannot tell which commits MAIN_REF reaches, no_close says why, and nothing is closed.
 no_close="" so="so the script cannot tell which commits main holds"
 if [ "$(git rev-parse --is-inside-work-tree 2> /dev/null)" != true ]; then
   no_close="this folder is not a git work tree, $so"
+elif ! git rev-parse -q --verify "$MAIN_REF^{commit}" > /dev/null; then
+  no_close="there is no origin/main here, $so"
 elif [ "$(git rev-parse --is-shallow-repository 2> /dev/null)" != false ]; then
   no_close="the clone is shallow, $so"
-elif ! git -c log.showSignature=false log -z --format='%H%n%B' --grep='^Closes-slice: ' HEAD \
+elif ! git -c log.showSignature=false log -z --format='%H%n%B' -F --grep='Closes-slice: ' "$MAIN_REF" \
   > "$tmp/commits" 2> /dev/null; then
   no_close="git log failed, $so"
 fi

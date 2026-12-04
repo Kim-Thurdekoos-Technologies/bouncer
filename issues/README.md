@@ -17,18 +17,22 @@ edit an issue on GitHub. The job overwrites its text from `main`. Change the fil
 pull request. Do not rename or renumber a file whose issue is open: the issue belongs to the file
 by its path, and the job refuses to run.
 
-Closing an issue is a person's act, with one exception. When a commit on `main` has a line that
-reads exactly `Closes-slice: issues/<epic>/<NN>-<slug>.md`, the job closes that slice's issue
-as completed. The line is the whole line: no space before it, one space after the colon, and
-nothing after the path. Mia asked for this on 4 December 2026. The planning session proposed
+Closing an issue is a person's act, with one exception. When a commit that `origin/main`
+reaches has a line that reads exactly `Closes-slice: issues/<epic>/<NN>-<slug>.md`, the job
+closes that slice's issue as completed. On GitHub the job checks out `main`, so `origin/main`
+is the newest commit of `main`, and a run on a branch closes nothing for that branch's work.
+The line is the whole line: no space before it, one space after the colon, and nothing after
+the path. Mia asked for this on 4 December 2026. The planning session proposed
 this form, and Mia accepts it by merging.
 
 - An issue that a person reopened stays a person's to close. The job prints that it kept it.
+  So the run that the reopen starts does not close it again.
 - An epic, and a slice whose work is done outside this repository, are closed by hand.
 - It works for merge commits. It has not been tried with a squash merge.
 - The job reads the commits with git. The workflow makes a shallow checkout today, so the job
   prints that closes were not looked at, until a person changes it to fetch the full history.
-- The job runs only after a merge that changes `issues/`, or by hand. A close waits for that.
+- A close waits for the next run of the job: after a merge to `main` that changes `issues/`,
+  when an issue is opened, edited, reopened or loses a label, or by hand.
 
 The job also keeps one status comment on each slice's issue, edited in place. Mia asked for it
 on 4 December 2026. Its form is a proposal of the planning session, and Mia accepts it by
@@ -42,7 +46,12 @@ overwritten. Until a person changes the workflow so that the job may read pull r
 runs when a pull request opens, the job writes no status and says so.
 
 **The job.** `.github/workflows/issues.yml` runs on a merge to `main` that changes `issues/`,
-or by hand with `dry_run`. The check is a step of the checks (`scripts/ci.sh`).
+or by hand with `dry_run`. It also runs when an issue is opened, edited, reopened or loses a
+label. Such a run gives an open issue with no file the label `no-file`, and it overwrites an edit
+that keeps the last line of the body. Never take that last line away or change it: it is how the
+job finds the issue of a file, and such an edit is not undone. The run may then refuse, and so
+may every run after it. The header of `scripts/issue-sync.sh` says what a run does with each
+issue. The check is a step of the checks (`scripts/ci.sh`).
 
 ## The form
 

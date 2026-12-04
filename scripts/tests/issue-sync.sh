@@ -11,6 +11,7 @@ set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 # The script reads the commits that HEAD reaches, so the repository gets one that names nothing.
 git commit -q --allow-empty -m "The first commit"
+git update-ref refs/remotes/origin/main HEAD
 
 export GH_FAKE="$tmp/gh"
 mkdir -p "$tmp/bin" "$GH_FAKE"
@@ -20,7 +21,7 @@ cat > "$tmp/bin/gh" << 'EOF'
 line=$({ printf 'gh'; printf ' [%s]' "$@" | tr '\n' ' '; echo; })
 echo "$line" >> "$GH_FAKE/log"
 echo "$line" >> "$GH_FAKE/all"
-what="$1 $2" num=${3:-} path=${4:-} j="$GH_FAKE/issues.json" all="" limit=30 force=""
+what="$1 $2" num=${3:-} path=${4:-} j="$GH_FAKE/issues.json" all="" limit=30 force="" json=""
 # A call that holds the text in the file fail, when there is one, fails.
 [ ! -s "$GH_FAKE/fail" ] || [[ "$*" != *"$(cat "$GH_FAKE/fail")"* ]] || exit 1
 put() { jq "$@" "$j" > "$j.new" && mv "$j.new" "$j"; }
@@ -37,18 +38,33 @@ while [ $# -gt 0 ]; do
     --state) [ "$2" != all ] || all=1 ;;
     --limit) limit=$2 ;;
     --force) force=1 ;;
+    --json) json=$2 ;;
   esac
   shift
 done
+# Like the real gh, it prints only the fields that --json names, and fails on a field it does not
+# know. only FIELD...: the fields that the call may name. A stored issue that has no stateReason
+# prints "": on the real repository, gh issue list --json stateReason printed "stateReason":""
+# for an open issue that was never closed (the orchestrator ran it on 4 December 2026).
+only() {
+  [ -n "$json" ] || { echo "the stand-in for gh wants --json for $what" >&2; exit 1; }
+  for f in ${json//,/ }; do
+    [[ " $* " == *" $f "* ]] || { echo "the stand-in for gh does not know the field $f" >&2; exit 1; }
+  done
+}
+PICK='($fields | split(",")) as $f | map(with_entries(select(.key as $k | $f | index($k))))'
 case "$what" in
   "issue list")
-    jq --argjson n "$limit" --arg all "$all" \
+    only number title body state labels stateReason comments
+    jq --argjson n "$limit" --arg all "$all" --arg fields "$json" \
       '(if $all == "" then map(select(.state == "OPEN")) else . end) | .[:$n]
-      | map(.stateReason = (.stateReason // "") | .comments = (.comments // []))' "$j"
+      | map(.stateReason = (.stateReason // "") | .comments = (.comments // []))'" | $PICK" "$j"
     ;;
   "pr list")
     [ -e "$GH_FAKE/prs.json" ] || exit 1
-    jq --argjson n "$limit" '.[:$n]?' "$GH_FAKE/prs.json" 2> /dev/null || cat "$GH_FAKE/prs.json"
+    only number commits
+    jq --argjson n "$limit" --arg fields "$json" ".[:\$n] | $PICK" "$GH_FAKE/prs.json" 2> /dev/null \
+      || cat "$GH_FAKE/prs.json"
     ;;
   "issue comment")
     id=$(($(cat "$GH_FAKE/id" 2> /dev/null || echo 100) + 1)) && echo "$id" > "$GH_FAKE/id"
@@ -228,6 +244,53 @@ says "its title is that of open issue #6. An issue belongs to its file by the fi
 says "Do not rename or renumber a file whose issue is open: put the old name back"
 check 0 "  and nothing was written" test "$(writes)" = "$before"
 
+echo "a run when an issue was opened or edited by hand"
+echo '[]' > "$GH_FAKE/issues.json"
+fresh
+check 0 "the files are filed" sync
+jq '. + [{number: 9, title: "By hand", body: "Words", state: "OPEN", labels: []}]' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 0 "an issue opened by hand, with no file, passes" sync
+says "label   #9  no-file"
+check 0 "  and only the label is written: it is made, and put on #9" \
+  test "$(writes):$(grep -c -F '[edit] [9] [--add-label] [no-file]' "$GH_FAKE/log")" = "2:1"
+was=$(issue 2 .body)
+jq --arg b "Changed by hand.
+
+$(foot 01-read.md)" 'map(if .number == 2 then .body = $b else . end)' "$GH_FAKE/issues.json" \
+  > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 0 "a body changed by hand passes" sync
+says "update  #2  issues/parse/01-read.md"
+check 0 "  and the file's text is written back" test "$(issue 2 .body)" = "$was"
+jq 'map(if .number == 2 then .body = "Changed by hand." else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 1 "an open issue that lost its last line and kept the file's title refuses" sync
+says "issues/parse/01-read.md has no issue, and its title is that of open issue #2."
+check 0 "  and nothing was written" test "$(writes)" = 0
+jq 'map(if .number == 2 then .body = "Changed by hand." | .title = "New by hand" else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 0 "an open issue that lost its last line and its title passes" sync
+says "create  issues/parse/01-read.md"
+says "label   #2  no-file"
+check 0 "  and #2 keeps the hand-made text" \
+  test "$(issue 2 .title)|$(issue 2 .body)" = "New by hand|Changed by hand."
+check 0 "  and three calls write: the new issue, the label made and the label put on #2" \
+  test "$(writes)" = 3
+check 0 "  and the new issue is a task under the epic" \
+  made_with "Read one rule" "[--type] [Task] [--parent] [1]"
+# The stand-in gave number 10 to the issue that the step before filed for 01-read.md.
+jq 'map(if .number == 10 then .body = "Changed by hand." | .state = "CLOSED" else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 0 "a closed issue that lost its last line, with the file's title, passes" sync
+says "create  issues/parse/01-read.md"
+check 0 "  and the closed one is not edited and gets no label" \
+  test "$(grep -c -F '[edit] [10]' "$GH_FAKE/log")|$(issue 10 '.labels | length')" = "0|0"
+
 echo "the label"
 fresh
 jq -n --arg a "$(foot 09-gone.md)" --arg b "$(foot 01-read.md)" \
@@ -332,14 +395,17 @@ fresh
 scripts/issue-sync.sh > /dev/null
 cp "$GH_FAKE/issues.json" "$tmp/base.json"
 first=$(git rev-parse HEAD)
-# start: main holds only the first commit, and the epic #1 and the slices #2 and #3 are open.
+# start: main and origin/main hold only the first commit, and the epic #1 and the slices #2 and
+# #3 are open.
 start() {
-  git checkout -q main && git reset -q --soft "$first"
+  git checkout -q main && git reset -q --soft "$first" && git update-ref refs/remotes/origin/main "$first"
   cp "$tmp/base.json" "$GH_FAKE/issues.json"
   : > "$GH_FAKE/log"
 }
-# say: a commit on HEAD with the message on stdin, kept as it is written.
-say() { git commit -q --allow-empty --cleanup=verbatim -F -; }
+# say: a commit on HEAD with the message on stdin, kept as it is written, and origin/main moved
+# to it. put does the same and leaves origin/main where it is.
+put() { git commit -q --allow-empty --cleanup=verbatim -F -; }
+say() { put && git update-ref refs/remotes/origin/main HEAD; }
 # ran: run the script quietly, then print the numbers it closed.
 ran() { scripts/issue-sync.sh > /dev/null && closed; }
 closed() { sed -n 's/.*\[issue\] \[close\] \[\([0-9]*\)\].*/\1/p' "$GH_FAKE/log" | tr '\n' ' '; }
@@ -384,7 +450,8 @@ for line in " Closes-slice: issues/parse/01-read.md" "Closes-slice: issues/parse
   "Closes-slice: issues/parse/01-read.md'; touch '$tmp/ran" "Closes-slice: \"issues/parse/01-read.md\"" \
   "Closes-slice: issues/parse/\$(touch $tmp/ran)01-read.md" "Closes-slice: issues/parse/\`touch $tmp/ran\`.md" \
   "Closes-slice: issues\\parse\\01-read.md" "Closes-slice: issues/parse/01-read.md\\" \
-  "Closes-slice: issues/parse/$(printf '%05000d' 1).md"; do
+  "Closes-slice: issues/parse/$(printf '%05000d' 1).md" \
+  "Closes-slice: nothing"$'\n'"issues/parse/01-read.md" "Closes-slice: issues/parse/01-read.md"$'\t'"junk"; do
   start
   printf 'Words\n\n%s\n' "$line" | say
   check 0 "no close for: $(printf '%q' "${line:0:80}")" test "$(ran)" = ""
@@ -398,11 +465,24 @@ start
 git checkout -q -b side
 printf 'Side\n\nCloses-slice: issues/parse/01-read.md\n' | say
 git checkout -q main
-check 0 "a commit on a branch that HEAD does not reach closes nothing" test "$(ran)" = ""
+git update-ref refs/remotes/origin/main "$first"
+check 0 "a commit on a branch that origin/main does not reach closes nothing" test "$(ran)" = ""
+start
+git checkout -q -b side2
+printf 'Side\n\nCloses-slice: issues/parse/01-read.md\n' | put
+check 0 "a run on that branch, with origin/main behind it, closes nothing" test "$(ran)" = ""
+git checkout -q main
+for type in fixed extended; do
+  start
+  printf 'Read\n\nCloses-slice: issues/parse/01-read.md\n' | say
+  git config grep.patternType "$type"
+  check 0 "with grep.patternType $type, the slice is still closed" test "$(ran)" = "2 "
+  git config --unset grep.patternType
+done
 start
 printf 'Read\n\nCloses-slice: issues/parse/01-read.md\n' | say
 reason 2 REOPENED
-check 0 "an issue a person reopened passes" sync
+check 0 "an issue a person reopened, named by a commit on origin/main, passes" sync
 says "kept    #2  issues/parse/01-read.md  reopened by a person, and a person closes it"
 says "close 0, status not read, same 3"
 check 0 "  and is not closed" test "$(closed)" = ""
@@ -432,21 +512,28 @@ says "the call gh issue close 2 failed, for issues/parse/01-read.md"
 rm "$GH_FAKE/fail"
 # Copies of scripts/ and issues/ where git cannot tell which commits main holds.
 g() { git -c user.name=test -c user.email=test@example.invalid "$@"; }
-mkdir "$tmp/deep" "$tmp/plain" "$tmp/empty"
-cp -R scripts issues "$tmp/deep/"
-cp -R scripts issues "$tmp/plain/"
-cp -R scripts issues "$tmp/empty/"
-g -C "$tmp/deep" init -q -b main
-g -C "$tmp/deep" add -A
-g -C "$tmp/deep" commit -q -m "Files" -m "Closes-slice: issues/parse/01-read.md"
-g -C "$tmp/deep" commit -q --allow-empty -m "More"
+for where in deep plain empty broken; do
+  mkdir "$tmp/$where"
+  cp -R scripts issues "$tmp/$where/"
+done
+for where in deep empty broken; do
+  g -C "$tmp/$where" init -q -b main
+  g -C "$tmp/$where" add -A
+  g -C "$tmp/$where" commit -q -m "Files" -m "Closes-slice: issues/parse/01-read.md"
+  g -C "$tmp/$where" commit -q --allow-empty -m "More"
+done
+g -C "$tmp/deep" update-ref refs/remotes/origin/main HEAD
+g -C "$tmp/broken" update-ref refs/remotes/origin/main HEAD
+gone=$(g -C "$tmp/broken" rev-parse HEAD~1)
+rm "$tmp/broken/.git/objects/${gone:0:2}/${gone:2}"
 g clone -q --depth 1 "file://$tmp/deep" "$tmp/shallow"
-g -C "$tmp/empty" init -q -b main
-for where in shallow plain empty; do
+for case in "shallow|the clone is shallow" "plain|this folder is not a git work tree" \
+  "empty|there is no origin/main here" "broken|git log failed"; do
+  where=${case%%|*}
   start
   check 0 "in a folder where git cannot tell ($where), the run passes" \
     env GIT_CEILING_DIRECTORIES="$tmp" "$tmp/$where/scripts/issue-sync.sh"
-  says "closes not looked at:"
+  says "closes not looked at: ${case#*|}, so the script cannot tell which commits main holds."
   says "issue-sync: create 0, update 0, label 0, close not read, status not read, same 3"
   check 0 "  and closes nothing" test "$(closed)" = ""
 done
@@ -455,10 +542,10 @@ check 0 "the full clone of the same commits closes the slice" \
   env GIT_CEILING_DIRECTORIES="$tmp" "$tmp/deep/scripts/issue-sync.sh"
 check 0 "  once" test "$(closed)" = "2 "
 
-# The close calls above: 1 + 1 + 2 + 1 (all the lines) + 1 (the next run) + 1 (the call that failed) + 1 (the full
+# The close calls above: 1 + 1 + 2 + 1 (all the lines) + 2 (grep.patternType) + 1 (the next run) + 1 (the call that failed) + 1 (the full
 # clone). Each has exactly this form.
-check 0 "the section calls close 8 times, each with --reason completed and nothing else" \
-  test "$(grep -c -x -E 'gh \[issue\] \[close\] \[[0-9]+\] \[--reason\] \[completed\]' "$GH_FAKE/all")|$(grep -c -F '[close]' "$GH_FAKE/all")" = "8|8"
+check 0 "the section calls close 10 times, each with --reason completed and nothing else" \
+  test "$(grep -c -x -E 'gh \[issue\] \[close\] \[[0-9]+\] \[--reason\] \[completed\]' "$GH_FAKE/all")|$(grep -c -F '[close]' "$GH_FAKE/all")" = "10|10"
 echo "the status comment"
 check 0 "the sections above make and edit no comment" test "$(grep -c -E '\[comment\]|\[PATCH\]' "$GH_FAKE/all")" = 0
 # The status comment, written out here by hand. want LINE...: its text with these list lines.
