@@ -81,8 +81,8 @@ watcher, `just ci`, the pre-push hook and GitHub all run that one file.
 4. **Small changes.** One purpose for each branch and each pull request, and about 400 lines
    added and removed at most. The merge review returns SPLIT above that.
 5. **Tests come with the code.** Every behavior you add has a test that fails when the
-   behavior is broken. `just review-evidence` breaks the changed lines on purpose to find
-   out.
+   behavior is broken. See it fail before you write the code: `just red`, then `just green`
+   (a record, not a lock). `just review-evidence` breaks the changed lines to find out.
 
 ## Done
 
@@ -120,7 +120,7 @@ PLAN.md                The plan: the stages of the work, in order, and the state
 crates/bouncer-core/   The types and the rules of judgement. Pure: no files, no network, no clock.
 crates/bouncer-cli/    The `bouncer` command. Thin: it reads arguments and calls the library.
 scripts/               ci.sh, watch.sh, status.sh, tree-hash.sh, review-evidence.sh, setup.sh,
-                       agent.sh, guard.sh, stack.sh, and their tests in tests/
+                       agent.sh, guard.sh, stack.sh, redgreen.sh, and their tests in tests/
 docs/                  The description of the checking module, the UI and backend design rules,
                        the Stage Manager sketches Mia liked, development.md, research/ and adr/
 .claude/               The merge-review skill, its two subagents, and the two hooks

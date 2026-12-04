@@ -23,6 +23,16 @@ status *args:
 test *args:
     cargo nextest run --workspace {{args}}
 
+# Record that one test fails before the code is written: `just red tests::adds crates/x/src/lib.rs`.
+[positional-arguments]
+red *args:
+    scripts/redgreen.sh red "$@"
+
+# Record that the same test passes now, with its file unchanged: `just green tests::adds`.
+[positional-arguments]
+green *args:
+    scripts/redgreen.sh green "$@"
+
 # Rewrite the code in the standard format.
 fmt:
     cargo fmt --all
