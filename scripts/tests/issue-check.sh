@@ -48,19 +48,19 @@ check 1 "a folder that was named and is not there fails" scripts/issue-check.sh 
 says "issue-check: FAIL  1 problems"
 check 1 "a folder that was named and is a file fails" scripts/issue-check.sh "$tmp/out"
 says "$tmp/out: there is no folder of that name"
-fresh
-check 0 "a clean folder passes" ic
-says "issue-check: PASS  2 files"
+fresh; ln -s "$d" "$tmp/link"
+for named in "$d" "$d//" "$tmp/link"; do
+  check 0 "a clean folder passes, named as $named" scripts/issue-check.sh "$named"
+  says "issue-check: PASS  2 files"
+done
 s 'O=$(words 30); D=$(items 5); R=$(printf -- "- one\n  goes on")'
 check 0 "a slice at its limits passes: 30 words of outcome, 5 Done when items, a line that goes on" ic
 e 'C=$(words 40); E=$(items 6)'
 check 0 "an epic at its limits passes: 40 words of decision, 6 Done when items" ic
 
 echo "1 the title"
-s : "$(printf 'x%.0s' {1..70})"
-check 0 "a title of 70 characters passes" ic
 s : "$(printf 'x%.0s' {1..69})é"
-check 0 "a letter of two bytes counts as one character" ic
+check 0 "a title of 70 characters passes, and a letter of two bytes counts as one" ic
 s : "$(printf 'x%.0s' {1..71})"
 check 1 "a title of 71 characters fails" ic
 says "01-read.md:1: the title has 71 characters, the limit is 70"
@@ -86,17 +86,19 @@ says '01-read.md:19: the heading "## Notes" is not allowed here'
 fresh; grep -v '^## Read first' "$d/parse/01-read.md" > "$tmp/x"; mv "$tmp/x" "$d/parse/01-read.md"
 check 1 "a missing heading fails" ic
 says 'the heading "## Read first" is missing'
+fresh; : > "$d/parse/01-read.md"
+check 1 "an empty file fails, and its problems are on line 1" ic
+says '01-read.md:1: the heading "## Outcome" is missing'
 s 'N=$(printf -- "- a\n\n## Done when\n\n- \`b\`")'
 check 1 "a heading that comes twice fails" ic
 says '01-read.md:15: the heading "## Done when" is not allowed here'
 
 echo "4 code fences"
-s 'R=$(printf -- "- a\n\`\`\`")'
-check 1 "three backticks fail" ic
-says "01-read.md:18: a code fence is not allowed"
-s 'R=$(printf -- "- a\n~~~")'
-check 1 "three tildes fail" ic
-says "01-read.md:18: a code fence is not allowed"
+for fence in '```' '~~~'; do
+  s "R=\$(printf -- '- a\n%s' '$fence')"
+  check 1 "$fence fails" ic
+  says "01-read.md:18: a code fence is not allowed"
+done
 
 echo "5 and 6 the paragraphs"
 s 'O=$(words 31)'
@@ -105,6 +107,9 @@ says '01-read.md:3: "Outcome" has 31 words, the limit is 30'
 s 'O=$(printf "One.\n\nTwo.")'
 check 1 "an outcome of two paragraphs fails" ic
 says '01-read.md:3: "Outcome" has 2 paragraphs, it must have 1'
+s 'O=""'
+check 1 "an empty outcome fails" ic
+says '01-read.md:3: "Outcome" has 0 paragraphs, it must have 1'
 s 'O="- one"'
 check 1 "an outcome with a list item fails" ic
 says '01-read.md:5: "Outcome" holds a list item'
@@ -142,6 +147,11 @@ echo "8 Done when names a test"
 s 'D="- it works"'
 check 1 "a Done when item with no backtick span fails" ic
 says '01-read.md:9: a "Done when" item names no test, command or check in backticks'
+s 'D=$(printf -- "- it works\n- \`just ci\`")'
+check 1 "a first Done when item with no backtick span fails, when the second has one" ic
+says '01-read.md:9: a "Done when" item names no test'
+e 'E=$(printf -- "- a\n- b\n- c")'
+check 0 "an epic's Done when items need no backticks" ic
 s 'D=$(printf -- "- it works, see\n  \`just ci\`")'
 check 0 "a backtick span on a line that goes on counts" ic
 
@@ -179,11 +189,22 @@ for bad in Parse/ notes.md parse/1-read.md parse/01-Read.md parse/01-read.txt pa
   check 1 "the name $bad fails" ic
   says "$d/${bad%/}: the name is not expected here"
 done
+fresh; mkdir "$tmp/elsewhere"; ln -s "$tmp/elsewhere" "$d/linked"; ln -s 01-read.md "$d/parse/02-link.md"
+check 1 "a symbolic link to a folder or to a file fails" ic
+says "$d/linked: a symbolic link is not allowed here"
+says "$d/parse/02-link.md: a symbolic link is not allowed here"
+fresh; chmod 311 "$d/parse"
+check 1 "a folder that cannot be listed fails" ic
+says "$d/parse: the folder cannot be listed"
+chmod 755 "$d/parse"; chmod 311 "$d"
+check 1 "an issues folder that cannot be listed fails" ic
+says "$d: a folder in it cannot be listed"
+chmod 755 "$d"
 
 echo "every problem in one run, and a file it cannot read"
-s 'O=$(words 31)'; echo x > "$d/notes.md"
-check 1 "a problem in a file and a problem with a name are both reported" ic
-says "issue-check: FAIL  2 problems"
+s 'O=$(words 31); N=$(items 4)'; echo x > "$d/notes.md"
+check 1 "two problems in a file and a problem with a name are all counted" ic
+says "issue-check: FAIL  3 problems"
 fresh; chmod 000 "$d/parse/01-read.md"
 check 1 "a file that cannot be read fails" ic
 says "01-read.md:1: the file cannot be read"

@@ -6,10 +6,10 @@
 #   scripts/issue-check.sh [DIR]   check DIR, which defaults to issues/ at the top of the repository
 #
 # It reports every problem in one run, one line each, as "path:line: what is wrong" (a folder
-# has no line), then "issue-check: PASS  N files" or "issue-check: FAIL  N problems". A file it
-# cannot read is a problem. With no DIR and no issues/ folder it says so and passes. A DIR that
-# was named and is not a folder fails. The result depends on the files alone, in the C locale.
-# It uses bash and POSIX awk, sed and grep, and runs on bash 3.2 too.
+# has no line), then "issue-check: PASS  N files" or "issue-check: FAIL  N problems". A file or
+# folder it cannot read, and a symbolic link, is a problem. With no DIR and no issues/ folder it
+# says so and passes. A DIR that was named and is not a folder fails. The result depends on the
+# files alone, in the C locale. It needs only bash (3.2 will do) and POSIX awk, sed and grep.
 #
 # Exit code: 0 pass, 1 fail, 64 wrong usage.
 set -uo pipefail
@@ -27,13 +27,10 @@ SLICE_LISTS="Done when:1:5|Not in this slice:1:3|Read first:1:5"
 EPIC_LISTS="Done when:3:6|Not in this epic:1:5|Open questions for Mia:1:3"
 NAME='[a-z0-9][a-z0-9-]*'
 
-usage() {
-  echo "usage: scripts/issue-check.sh [DIR]   DIR defaults to issues/ at the top of the repository" >&2
-  exit 64
-}
+usage() { echo "usage: scripts/issue-check.sh [DIR]   DIR defaults to issues/ at the top" >&2; exit 64; }
 case "$#:${1:-}" in
   0:) dir="$(cd "$(dirname "$0")/.." && pwd)/issues" ;;
-  1:[!-]*) dir=${1%/} ;;
+  1:[!-]*) dir=$1; while [ "${dir%/}" != "$dir" ]; do dir=${dir%/}; done ;;
   *) usage ;;
 esac
 if [ ! -d "$dir" ] && [ "$#" = 0 ]; then
@@ -111,11 +108,11 @@ NF == 0 { blank = 1; next }
 END {
   if (NR == 0) problem(1, "line 1 is not a title of the form \"# Title\"")
   close_section()
-  for (; p <= nh; p++) problem(NR, "the heading \"## " want[p] "\" is missing")
+  for (; p <= nh; p++) problem(NR ? NR : 1, "the heading \"## " want[p] "\" is missing")
   if (total > maxwords) problem(1, "the file has " total " words, the limit is " maxwords)
 }'
 
-# check FILE KIND: the rules of an epic or a slice, for one file.
+# check FILE AWK-SETTINGS...: the rules of one file. epic FILE and slice FILE give the settings.
 check() {
   local f=$1 out t
   shift
@@ -130,22 +127,24 @@ check() {
   [ -z "$t" ] || titles="$titles$t	$f
 "
 }
-epic() { check "$1" -v heads="$EPIC_HEADINGS" -v lists="$EPIC_LISTS" -v ticks= -v maxwords="$MAX_EPIC_WORDS"; }
-slice() {
-  check "$1" -v heads="$SLICE_HEADINGS" -v lists="$SLICE_LISTS" -v ticks="Done when" \
-    -v maxwords="$MAX_SLICE_WORDS"
-}
+epic() { check "$1" -v heads="$EPIC_HEADINGS" -v lists="$EPIC_LISTS" -v maxwords="$MAX_EPIC_WORDS"; }
+slice() { check "$1" -v heads="$SLICE_HEADINGS" -v lists="$SLICE_LISTS" -v maxwords="$MAX_SLICE_WORDS" -v ticks="Done when"; }
 
+list=$(find -H "$dir" -mindepth 1 -maxdepth 2 -name '_*' -prune -o -print) \
+  || say "$dir: a folder in it cannot be listed"
 while IFS= read -r path; do
   rel=${path#"$dir"/}
   top=${rel%%/*} name=${rel#*/}
-  case "|$bad|" in *"|$top|"*) continue ;; esac
-  if [ "$rel" = README.md ] && [ -f "$path" ]; then
+  case "$bad|" in *"|$top|"*) continue ;; esac
+  if [ -L "$path" ]; then
+    say "$path: a symbolic link is not allowed here"
+  elif [ "$rel" = README.md ] && [ -f "$path" ]; then
     continue
   elif [ "$rel" = "$top" ] && [ -d "$path" ] && [[ $top =~ ^$NAME$ ]]; then
     epics=$((epics + 1))
     [ -f "$path/epic.md" ] || say "$path: the epic folder has no epic.md"
-    n=$(find "$path" -mindepth 1 -maxdepth 1 -type f -name '[0-9][0-9]-*.md' | wc -l | tr -d ' ')
+    n=$(find "$path" -mindepth 1 -maxdepth 1 -type f -name '[0-9][0-9]-*.md' | wc -l | tr -d ' ') \
+      || say "$path: the folder cannot be listed"
     [ "$n" -le "$MAX_SLICES" ] || say "$path: the epic folder holds $n slices, the limit is $MAX_SLICES"
   elif [ "$rel" != "$top" ] && [ "$name" = epic.md ] && [ -f "$path" ]; then
     epic "$path"
@@ -155,15 +154,12 @@ while IFS= read -r path; do
     say "$path: the name is not expected here"
     [ "$rel" != "$top" ] || bad="$bad|$top"
   fi
-done < <(find "$dir" -mindepth 1 -maxdepth 2 -name '_*' -prune -o -print | sort)
+done < <(printf '%s' "$list" | sort)
 
 say "$(printf '%s' "$titles" | awk -F '\t' '$1 in seen { print $2 ":1: the title is used already in " seen[$1]; next }
   { seen[$1] = $2 }')"
 [ "$epics" -le "$MAX_EPICS" ] || say "$dir: it holds $epics epic folders, the limit is $MAX_EPICS"
 
-if [ "$problems" = 0 ]; then
-  echo "issue-check: PASS  $files files"
-else
-  echo "issue-check: FAIL  $problems problems"
-  exit 1
-fi
+[ "$problems" != 0 ] || { echo "issue-check: PASS  $files files"; exit 0; }
+echo "issue-check: FAIL  $problems problems"
+exit 1
