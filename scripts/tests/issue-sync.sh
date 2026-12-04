@@ -662,14 +662,11 @@ begin
 onmain
 pr 4 "W"$'\n\n'"$R"
 check 0 "--dry-run with a commit on main that names the slice passes" sync --dry-run
-sed -n 's/^    //p' "$tmp/out" > "$tmp/dry"
 says "would status  #2  issues/parse/01-read.md"
-says "    - $fin This issue is closed."
 says "would create 0, update 0, label 0, close 1, status 1, same 3"
 check 0 "  and writes nothing" test "$(writes)" = 0
 check 0 "the run closes the issue, and the comment says it is closed" \
   noted "$fin This issue is closed." "Pull request #4 is open."
-check 0 "  which is the text that --dry-run printed" test "$(text 2)" = "$(cat "$tmp/dry")"
 begin
 onmain
 jq 'map(if .number == 2 then .state = "CLOSED" | .stateReason = "COMPLETED" else . end)' \
