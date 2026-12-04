@@ -29,15 +29,27 @@
 #      created. When there is no origin/main, the clone is shallow or git cannot read the
 #      commits, it says that closes were not looked at, and goes on.
 #   8. It keeps one status comment on the issue of each slice, open or closed: the comment whose
-#      first line is MARK. It says which commit that origin/main reaches finishes the slice
-#      (step 7), and which open pull requests name it in a line "Closes-slice: <path>", each with
-#      its note from a line "Slice-note: <text>" when the note may be shown. It makes the comment
-#      when there is something to say, edits it in place when its text differs, and leaves it
-#      when it is the same. Any comment that starts with MARK counts, whoever wrote it. Whether
-#      to check the writer is not decided. With more than one, it keeps the oldest up to date.
-#      Epics, and issues this run created, get none. When the open pull requests cannot be read,
-#      it writes no status and says so. --dry-run prints the text it would write. The form of the
-#      comment is a proposal of the planning session, and Mia accepts it by merging.
+#      first line is MARK. It names the commit that origin/main reaches and that names the slice
+#      (step 7), and the open pull requests that name it in a line "Closes-slice: <path>", each
+#      with its note from a line "Slice-note: <text>" when the note may be shown. The list:
+#        commit    pull requests  comment there  the list
+#        yes       some           yes or no      the commit, then the pull requests
+#        yes       none           yes or no      the commit
+#        no        some           yes or no      the pull requests
+#        no        none           yes            "No open pull request names this slice."
+#        not read  some           yes or no      the pull requests, then "The commits on main
+#                                                were not read in this run."
+#        not read  none           yes            "The commits on main were not read in this run."
+#        no or not read, none     no             nothing: no comment is made
+#      The commit line ends by saying the issue is closed, or why step 7 kept it open. It never
+#      says who closed it. It makes the comment, edits it in place when its text differs, and
+#      leaves it when it is the same. Any comment that starts with MARK counts, whoever wrote it.
+#      Whether to check the writer is not decided. With more than one, it keeps the oldest up to
+#      date. A known limit: gh reads only the first 100 comments of an issue, so a status comment
+#      after those is not seen, and a second one is made. Epics, and issues this run created, get
+#      none. When the open pull requests cannot be read, it writes no status and says so.
+#      --dry-run prints the text it would write. The form of the comment is a proposal of the
+#      planning session, and Mia accepts it by merging.
 # The type and the parent are set only when an issue is created. When gh creates the issue and
 # then fails to set them, a later run does not repair that.
 # It closes only in step 7 and comments only in step 8. It never reopens or deletes an issue or a
@@ -252,29 +264,35 @@ if [ -z "$no_status" ]; then
   done < "$tmp/prs" > "$tmp/work"
   while read -r what num f _; do
     if [ "$what" = create ] || [ "${f##*/}" = epic.md ]; then continue; fi
-    read -r count cid had <<< "$(awk -F '\t' -v n="$num" '$1 == n { print $8, $9, $10 }' "$tmp/issues")"
+    read -r state count cid had <<< "$(awk -F '\t' -v n="$num" '$1 == n { print $2, $8, $9, $10 }' "$tmp/issues")"
     hash=$(awk -F '\t' -v p="$f" '$1 == p { print $2; exit }' "$tmp/named")
     awk -F '\t' -v p="$f" '$1 == "pr" && $2 == p { print $3 }' "$tmp/work" | sort -nu > "$tmp/prs.of"
     k=$(($(wc -l < "$tmp/prs.of")))
     {
       printf '%s\n\n**Status**\n\n' "$MARK"
       if [ -n "$hash" ]; then
-        end="The job closed this issue."
-        if grep -q "^kept $num " "$tmp/close"; then end="A person reopened this issue, and a person closes it."; fi
+        # Step 7 decides close or kept for every open issue whose slice a commit names, so an
+        # open issue with no decision cannot happen today. If it did, the line has no ending.
+        end=""
+        case "$state $(awk -v n="$num" '$2 == n { print $1, $4 }' "$tmp/close")" in
+          CLOSED* | "OPEN close"*) end=" This issue is closed." ;;
+          "OPEN kept reopened") end=" A person reopened this issue, and a person closes it." ;;
+          "OPEN kept its") end=" The job did not close this issue, because it does not understand its state. A person closes it." ;;
+        esac
         # shellcheck disable=SC2016 # The backticks are Markdown.
-        printf -- '- Commit `%s` on `main` finishes this slice. %s\n' "$hash" "$end"
+        printf -- '- Commit `%s` on `main` finishes this slice.%s\n' "$hash" "$end"
       fi
       head -n 5 "$tmp/prs.of" | while read -r n; do
         printf -- '- Pull request #%s is open.%s\n' "$n" \
           "$(awk -F '\t' -v n="$n" '$1 == "note" && $2 == n { t = $3 } END { printf "%s", t }' "$tmp/work")"
       done
       if [ "$k" -gt 5 ]; then echo "- And $((k - 5)) more open pull requests."; fi
-      if [ -z "$hash" ] && [ "$k" = 0 ]; then echo "- No open pull request names this slice."; fi
+      if [ -z "$hash$no_close" ] && [ "$k" = 0 ]; then echo "- No open pull request names this slice."; fi
       # shellcheck disable=SC2016 # The backticks are Markdown.
       if [ -n "$no_close" ]; then echo '- The commits on `main` were not read in this run.'; fi
     } > "$tmp/s$num"
     if [ "$count" = 0 ]; then
-      [ "$(tail -n +5 "$tmp/s$num")" = "- No open pull request names this slice." ] || echo "comment $num $f - 0"
+      if [ -n "$hash" ] || [ "$k" != 0 ]; then echo "comment $num $f - 0"; fi
     elif [ "$(b64 "$(cat "$tmp/s$num")")" = "$had" ]; then
       echo "same $num $f - $((count - 1))"
     else
