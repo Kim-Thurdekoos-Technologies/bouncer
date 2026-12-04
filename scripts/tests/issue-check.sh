@@ -44,6 +44,10 @@ check 64 "two arguments are wrong usage" scripts/issue-check.sh a b
 check 64 "an option is wrong usage" scripts/issue-check.sh --all
 check 0 "no issues/ folder at the top of the repository passes" scripts/issue-check.sh
 says "no issues/ folder, nothing to check"
+check 1 "a folder that was named and is not there fails" scripts/issue-check.sh "$tmp/isues"
+says "issue-check: FAIL  1 problems"
+check 1 "a folder that was named and is a file fails" scripts/issue-check.sh "$tmp/out"
+says "$tmp/out: there is no folder of that name"
 fresh
 check 0 "a clean folder passes" ic
 says "issue-check: PASS  2 files"

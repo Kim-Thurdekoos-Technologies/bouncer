@@ -7,8 +7,9 @@
 #
 # It reports every problem in one run, one line each, as "path:line: what is wrong" (a folder
 # has no line), then "issue-check: PASS  N files" or "issue-check: FAIL  N problems". A file it
-# cannot read is a problem. When DIR is not there it says so and passes. The result depends on
-# the files alone, in the C locale. It uses bash and POSIX awk, sed and grep, for bash 3.2 too.
+# cannot read is a problem. With no DIR and no issues/ folder it says so and passes. A DIR that
+# was named and is not a folder fails. The result depends on the files alone, in the C locale.
+# It uses bash and POSIX awk, sed and grep, and runs on bash 3.2 too.
 #
 # Exit code: 0 pass, 1 fail, 64 wrong usage.
 set -uo pipefail
@@ -36,7 +37,13 @@ case "$#:${1:-}" in
   1:*) dir=${1%/} ;;
   *) usage ;;
 esac
-[ -d "$dir" ] || { echo "no issues/ folder, nothing to check"; exit 0; }
+if [ ! -d "$dir" ] && [ "$#" = 0 ]; then
+  echo "no issues/ folder, nothing to check"
+  exit 0
+elif [ ! -d "$dir" ]; then
+  printf '%s\n' "$dir: there is no folder of that name" "issue-check: FAIL  1 problems"
+  exit 1
+fi
 
 problems=0 files=0 epics=0 bad="" titles=""
 say() {
