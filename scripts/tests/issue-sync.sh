@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
     -F) [[ "$2" != body=@* ]] || body=$(cat "${2#body=@}") ;;
     --add-label) label=$2 ;;
     --reason) reason=$2 ;;
-    --state) [ "$2" != all ] || all=1 ;;
+    --state) state=$2 && [ "$2" != all ] || all=1 ;;
     --limit) limit=$2 ;;
     --force) force=1 ;;
     --json) json=$2 ;;
@@ -63,7 +63,10 @@ case "$what" in
   "pr list")
     [ -e "$GH_FAKE/prs.json" ] || exit 1
     only number commits
-    jq --argjson n "$limit" --arg fields "$json" ".[:\$n] | $PICK" "$GH_FAKE/prs.json" 2> /dev/null \
+    # Like the real gh, it lists the open ones unless --state says another. A stored one is open
+    # unless it has a state.
+    jq --argjson n "$limit" --arg fields "$json" --arg s "${state:-open}" '[.[] | select($s == "all"
+      or ((.state // "OPEN") | ascii_downcase) == $s)] | .[:$n] | '"$PICK" "$GH_FAKE/prs.json" 2> /dev/null \
       || cat "$GH_FAKE/prs.json"
     ;;
   "issue comment")
@@ -629,6 +632,19 @@ pr 7 "W"$'\n\n'"$R"
 check 0 "with six, the five lowest are listed, then one line for the rest" \
   noted "Pull request #7 is open." "Pull request #8 is open." "Pull request #9 is open." \
   "Pull request #10 is open." "Pull request #11 is open." "And 1 more open pull requests."
+begin
+pr 4 "$R"
+pr 5 "W"$'\n\n'"$R"
+jq '.[0].state = "MERGED"' "$GH_FAKE/prs.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/prs.json"
+check 0 "a merged pull request is not listed as open" noted "Pull request #5 is open."
+pr 6 "$R"
+check 0 "a commit whose subject line is the line counts" noted "Pull request #5 is open." "Pull request #6 is open."
+begin
+jq -n --arg r "$R" '[range(1; 100) | {number: ., commits: [{messageHeadline: "W", messageBody: $r}]}]' \
+  > "$GH_FAKE/prs.json"
+check 0 "99 pull requests are read, and a status is written" \
+  noted "Pull request #1 is open." "Pull request #2 is open." "Pull request #3 is open." \
+  "Pull request #4 is open." "Pull request #5 is open." "And 94 more open pull requests."
 
 begin
 onmain
@@ -647,6 +663,8 @@ onmain
 jq 'map(if .number == 2 then .state = "CLOSED" | .stateReason = "COMPLETED" else . end)' \
   "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
 check 0 "an issue that is closed already, maybe by a person, says only that it is closed" noted "$fin This issue is closed."
+onmain
+check 0 "with two commits on main that name the slice, only the newest is named" noted "$fin This issue is closed."
 begin
 onmain
 reason 2 REOPENED
@@ -730,12 +748,13 @@ begin
 pr 4 "W"$'\n\n'"$R"
 check 0 "--dry-run comments nowhere" test "$(sync --dry-run > /dev/null && writes)|$(issue 2 '.comments | length')" = "0|0"
 
-# Comments made above: 1 + 1 (five) + 3 (main) + 1 (shallow) + 1 (failed) + 2 (after it)
-# + 1 (next run) + 1 (hostile). Edits: 1 (new pull request) + 1 (gone) + 1 (six)
-# + 1 (state not understood) + 1 (shallow) + 1 (oldest) + 1 (failed).
-check 0 "the section makes 11 comments, each with --body-file, and 7 edits, each by PATCH" \
+# Comments made above: 1 + 1 (five) + 1 (merged) + 1 (99) + 3 (main) + 1 (shallow) + 1 (failed)
+# + 2 (after it) + 1 (next run) + 1 (hostile). Edits: 1 (new pull request) + 1 (gone) + 1 (six)
+# + 1 (subject) + 1 (two commits) + 1 (state not understood) + 1 (shallow) + 1 (oldest)
+# + 1 (failed).
+check 0 "the section makes 13 comments, each with --body-file, and 9 edits, each by PATCH" \
   test "$(grep -c -x -E 'gh \[issue\] \[comment\] \[[0-9]+\] \[--body-file\] \[[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[comment]' "$GH_FAKE/all")|$(grep -c -x -E 'gh \[api\] \[-X\] \[PATCH\] \[repos/\{owner\}/\{repo\}/issues/comments/[0-9]+\] \[-F\] \[body=@[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[PATCH]' "$GH_FAKE/all")" \
-  = "11|11|7|7"
+  = "13|13|9|9"
 check 1 "the epic never gets a comment" grep -E '\[comment\] \[1\]|comments/9\]' "$GH_FAKE/all"
 check 1 "nothing is ever reopened, deleted or unlabelled" \
   grep -i -E '\[(reopen|delete|--remove-label)\]' "$GH_FAKE/all"
