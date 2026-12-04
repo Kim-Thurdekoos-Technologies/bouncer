@@ -49,9 +49,11 @@ all of these hold:
 
 Otherwise the comment says that a note was given and not shown. Of the text that GitHub shows
 as a link, only web links and issue references are kept out. A commit hash in a note is shown,
-and GitHub may show it as a link. The comment is the job's: an edit made there is
-overwritten. Only a comment that the account running the job wrote counts as the status
-comment. When an issue has a status comment of another account and none of the job's own, the
+and GitHub may show it as a link. The comment says that a note comes from the pull request's
+commits. The note is the words of whoever wrote the commit, and not the job's. A note cannot be
+taken back, only replaced by a newer one. A line that is exactly `Slice-note:` changes nothing.
+The comment is the job's: an edit made there is overwritten. Only a comment that the account
+running the job wrote counts as the status comment. When an issue has a status comment of another account and none of the job's own, the
 job writes no status there until a person deletes that comment. So if the account that runs the
 job changes, delete its old status comments. When the job may not read pull requests, it prints
 that statuses were not written.

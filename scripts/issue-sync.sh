@@ -289,9 +289,9 @@ if [ -z "$no_status" ]; then
       :
     elif [[ "$t" =~ $NOTE ]] && [[ "$t" != *://* ]] && [[ "$t" != *[Ww][Ww][Ww].* ]] \
       && [[ "$t" != *[Gg][Hh]-[0-9]* ]]; then
-      printf 'note\t%s\t Note: %s\n' "$pr" "$t"
+      printf 'note\t%s\t Note from its commits: %s\n' "$pr" "$t"
     else
-      printf 'note\t%s\t A note was given and not shown. issues/README.md says which notes are shown.\n' "$pr"
+      printf 'note\t%s\t A note in its commits was not shown. issues/README.md says which notes are shown.\n' "$pr"
     fi
   done < "$tmp/prs" > "$tmp/work"
   while read -r what num f _; do

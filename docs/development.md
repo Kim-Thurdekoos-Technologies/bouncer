@@ -296,10 +296,11 @@ line of each body names its file, and that line is how the script finds the issu
 open issue that belongs to no file gets the label `no-file`. It closes a slice's issue when a
 commit that `origin/main` reaches has the line `Closes-slice: <path>`, as
 [issues/README.md](../issues/README.md) says. It keeps one status comment on each slice's issue,
-edited in place, that names that commit and the open pull requests that name the slice. When it
-cannot read the open pull requests, it writes no status and says so. When the checkout is
-shallow, it prints that closes were not looked at. It never reopens or deletes an issue or a
-comment. The job `.github/workflows/issues.yml` runs it on GitHub, on `main`, and the workflow
+edited in place, that names that commit and the open pull requests that name the slice, each
+with its note from a `Slice-note:` line when the rules in [issues/README.md](../issues/README.md)
+let it be shown. When it cannot read the open pull requests, it writes no status and says so.
+When the checkout is shallow, it prints that closes were not looked at. It never reopens or
+deletes an issue or a comment. The job `.github/workflows/issues.yml` runs it on GitHub, on `main`, and the workflow
 file says when. So there is no `just` command for it. It first ran there on 4 December 2026. Its own edits and
 labels start no run, because GitHub starts no workflow for an event that a job makes with its own
 token.
