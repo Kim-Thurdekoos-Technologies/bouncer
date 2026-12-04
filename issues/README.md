@@ -29,22 +29,20 @@ this form, and Mia accepts it by merging.
   So the run that the reopen starts does not close it again.
 - An epic, and a slice whose work is done outside this repository, are closed by hand.
 - It works for merge commits. It has not been tried with a squash merge.
-- The job reads the commits with git. The workflow makes a shallow checkout today, so the job
-  prints that closes were not looked at, until a person changes it to fetch the full history.
-- A close waits for the next run of the job: after a merge to `main` that changes `issues/`,
-  when an issue is opened, edited, reopened or loses a label, or by hand.
+- The job reads the commits with git. When its checkout is shallow, it prints that closes were
+  not looked at.
+- A close waits for the next run of the job. `.github/workflows/issues.yml` says when it runs.
 
 The job also keeps one status comment on each slice's issue, edited in place. Mia asked for it
 on 4 December 2026. Its form is a proposal of the planning session, and Mia accepts it by
 merging. A pull request works on a slice when one of its commits has the line
 `Closes-slice: <path>`, as above. The comment names the commit on `main` that finishes the
 slice and the open pull requests that work on it. The comment is the job's: an edit made there
-is overwritten. Until a person changes the workflow so that the job may read pull requests and
-runs when a pull request opens, the job writes no status and says so.
+is overwritten. When the job may not read pull requests, it prints that statuses were not
+written.
 
-**The job.** `.github/workflows/issues.yml` runs on a merge to `main` that changes `issues/`,
-or by hand with `dry_run`. It also runs when an issue is opened, edited, reopened or loses a
-label. Such a run gives an open issue with no file the label `no-file`, and it overwrites an edit
+**The job.** `.github/workflows/issues.yml` runs the script on `main`, and the workflow file
+says when. A run gives an open issue with no file the label `no-file`, and it overwrites an edit
 that keeps the last line of the body. Never take that last line away or change it: it is how the
 job finds the issue of a file, and such an edit is not undone. The run may then refuse, and so
 may every run after it. The header of `scripts/issue-sync.sh` says what a run does with each

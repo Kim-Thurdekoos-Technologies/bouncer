@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Files the issue files in issues/ as issues on GitHub, and keeps their text up to date. The job
-# .github/workflows/issues.yml runs it on GitHub, on main, after a merge, and when an issue is
-# opened, edited, reopened or loses a label.
+# .github/workflows/issues.yml runs it on GitHub, on main. The workflow file says when.
 #
 #   scripts/issue-sync.sh [--dry-run]   --dry-run prints what it would do and writes nothing
 #
