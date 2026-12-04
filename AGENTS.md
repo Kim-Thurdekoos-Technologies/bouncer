@@ -63,7 +63,7 @@ work. They are not a design for Bouncer.
 | `just issue-check` | Checks the issue files in `issues/` against the form in `issues/README.md`. |
 
 "The checks" are the steps in `scripts/ci.sh`: format, spelling, clippy with warnings as
-errors, the tests, the doc tests, the dependency rules, and the tests of the guards, of the agent launcher and of the stack tool. The
+errors, the tests, the doc tests, the dependency rules, and the tests of the guards, of the agent launcher and of the stack tool, and the check of the issue files. The
 watcher, `just ci`, the pre-push hook and GitHub all run that one file.
 
 ## How to work here
@@ -121,7 +121,7 @@ crates/bouncer-cli/    The `bouncer` command. Thin: it reads arguments and calls
 scripts/               The scripts behind the commands and the hooks, with their tests in tests/
 docs/                  The description of the checking module, the UI and backend design rules,
                        the Stage Manager sketches Mia liked, development.md, research/ and adr/
-issues/                The issue files. A job on GitHub will file them. It is not built yet.
+issues/                The issue files. A job on GitHub files them after a merge to main.
 .claude/               The merge-review skill, its two subagents, and the three hooks
 .githooks/             The pre-commit and pre-push hooks that `just setup` installs
 .github/               The workflows, Dependabot, the code owners, and the pull request template
