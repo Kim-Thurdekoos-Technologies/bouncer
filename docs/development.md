@@ -349,6 +349,12 @@ Set on GitHub, as the planning session read it there on 4 December 2026 (UTC):
 - **Actions.** The repository runs only GitHub's own actions, `taiki-e/install-action` and
   `Swatinem/rust-cache`, each pinned by hash.
 
+The token in the sandbox can read runs and issues since 4 December 2026 (record 0003). To
+read the verdict, take the full hash of the head of the pull request (`git rev-parse HEAD`; a
+short hash gives an empty list and no error). Run `gh run list --commit <sha> --workflow ci.yml`
+and `gh run view <id> --json jobs` on the newest run. Only `judge / verdict` with "completed"
+and "success" is a pass. No run, a run not completed, or any other result is not a verdict.
+
 Still to do by hand:
 
 1. **Automatic review of pull requests by Claude.** There are two ways, and the choice is
