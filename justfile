@@ -40,6 +40,15 @@ agents:
 agent-rm name:
     scripts/agent.sh rm {{name}}
 
+# Open a pull request on top of the newest open one: `just pr --title "..." --body-file body.md`.
+[positional-arguments]
+pr *args:
+    scripts/stack.sh open "$@"
+
+# The open pull requests, each stack from the bottom to the top.
+stack:
+    scripts/stack.sh list
+
 # Collect the evidence for a merge review. The base defaults to where the branch left main.
 review-evidence base="":
     scripts/review-evidence.sh {{base}}
