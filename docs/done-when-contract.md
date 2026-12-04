@@ -35,7 +35,9 @@ For example, the selector here is illustrative.
    a requested slice. Only the protected assignment authorizes it.
 5. Require the assignment for implementation PRs, including changes to scripts, docs, CI or
    issue tooling. A planning-only PR can create or amend conforming epic and slice files
-   under human review. Reject a mixed planning and implementation PR. Validate the actual
+   under human review. A separate approved retirement PR may remove exactly the base files
+   of a closed epic after the judge verifies its closed status and preserves the approvals
+   and verdict history. Reject a mixed planning and implementation PR. Validate the actual
    changed paths. Templates, scripts and arbitrary files under issues/ are implementation.
 6. Classify each constituent PR separately, including in mixed merge groups and on pushes
    to main. A verified planning-only PR follows the planning review in point 5 and existing
@@ -96,7 +98,9 @@ For example, the selector here is illustrative.
     interrupted run or retry an unavailable service. Retain completed item decisions.
     If delivery is uncertain, recover the original result or leave the item unresolved
     until it can be reconciled. Preserve every attempt, including service failures.
-15. Before enabling the gate, demonstrate a wrong-slice request, an isolated run with public
+15. Before enabling the gate, inventory active legacy slices. Each must finish under its
+    original rules or receive an explicitly approved prospective amendment before cutover.
+    Keep historical approvals as written. Demonstrate a wrong-slice request, an isolated run with public
     logs, an assertion that detects a relevant break, and identical concurrent retries.
     Include a passing candidate, a missing test, a build failure and a service outage.
     Keep a record of every trial with its tree, expected and actual outcome. Exercise PRs, a
