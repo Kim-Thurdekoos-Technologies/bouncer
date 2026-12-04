@@ -208,7 +208,7 @@ says "its title is that of open issue #6. An issue belongs to its file by the fi
 says "Do not rename or renumber a file whose issue is open: put the old name back"
 check 0 "  and nothing was written" test "$(writes)" = "$before"
 
-echo "a run after an issue event, with every file same"
+echo "a run when an issue was opened or edited by hand"
 echo '[]' > "$GH_FAKE/issues.json"
 fresh
 check 0 "the files are filed" sync
@@ -230,9 +230,22 @@ says "update  #2  issues/parse/01-read.md"
 check 0 "  and the file's text is written back" test "$(issue 2 .body)" = "$was"
 jq 'map(if .number == 2 then .body = "Changed by hand." | .title = "New by hand" else . end)' \
   "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
-check 0 "a body that lost its last line and a new title pass" sync
+: > "$GH_FAKE/log"
+check 0 "an open issue that lost its last line and its title passes" sync
 says "create  issues/parse/01-read.md"
 says "label   #2  no-file"
+check 0 "  and #2 keeps the hand-made text" \
+  test "$(issue 2 .title)|$(issue 2 .body)" = "New by hand|Changed by hand."
+check 0 "  and three calls write: the new issue, the label made and the label put on #2" \
+  test "$(writes)" = 3
+check 0 "  and the new issue is a task under the epic" made_with "Read one rule" "[--type] [Task] [--parent] [1]"
+jq 'map(if .number == 10 then .body = "Changed by hand." | .state = "CLOSED" else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 0 "a closed issue that lost its last line, with the file's title, passes" sync
+says "create  issues/parse/01-read.md"
+check 0 "  and the closed one is not edited and gets no label" \
+  test "$(grep -c -F '[edit] [10]' "$GH_FAKE/log")|$(issue 10 '.labels | length')" = "0|0"
 
 echo "the label"
 fresh
