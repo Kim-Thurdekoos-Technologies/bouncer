@@ -1,23 +1,36 @@
 # Bouncer
 
-Bouncer is the name Mia chose on 3 December 2026 for the verification engine. It is the part of
-Stage Manager's work that is left when the proposal is taken away. Something an AI made goes in, a
-locked list of rules is held against it, and it comes out only when the checks that count have
-passed or a named person has allowed an exception.
+Bouncer is the name of the whole rewrite of Stage Manager in Rust. Mia said on 3 December 2026:
+"Bouncer is going to be a full Rust greenfield rewrite of Stage Manager." She asked for a modular
+backend that a UI can be built on. Bouncer is meant to run any workflow, and the proposal is the
+first one.
 
-Nothing of the engine is built yet. Since 4 December 2026 this folder holds the ground to build
-it on: a Rust workspace with a skeleton, the checks, a watcher that keeps the checks running, and
-a code review procedure. The `bouncer` command only prints its version.
+Mia first chose the name, on the same day, for the verification engine alone. That is the part of
+Stage Manager's work that is left when the proposal is taken away. It is now one module of
+Bouncer, and this page calls it the checking module. Something an AI made goes in, a locked list
+of rules is held against it, and it comes out only when the checks that count have passed or a
+named person has allowed an exception. [PLAN.md](PLAN.md) plans to build the checking module
+first, in a stage that is still a proposal.
+
+Nothing of the engine is built yet: not the checking module, and not any other module. Since
+4 December 2026 this folder holds the ground to build it on: a Rust workspace with a skeleton, the
+checks, a watcher that keeps the checks running, and a code review procedure. The `bouncer`
+command only prints its version.
 
 | File | What it is |
 |---|---|
-| [docs/verification-engine-2026-12-03.md](docs/verification-engine-2026-12-03.md) | The description of the engine: nine parts, 52 subparts, and how each subpart is done today. |
+| [PLAN.md](PLAN.md) | The plan for building Bouncer: the stages, in order, and the state of each. |
+| [docs/verification-engine-2026-12-03.md](docs/verification-engine-2026-12-03.md) | The description of the checking module: nine parts, 52 subparts, and how each subpart is done today. It does not describe the rest of Bouncer. |
 | [docs/ui-design-rules.md](docs/ui-design-rules.md) | Mia's general rules for building a web UI: 24 rules, what Dharhas has asked for, and starting values. A copy. |
 | [docs/backend-design-rules.md](docs/backend-design-rules.md) | Mia's general rules for a backend: 34 rules for the API, access and roles, data, agents, and security, and the Nebari software pack. A copy. |
 | [docs/stage-manager-sketches/](docs/stage-manager-sketches/README.md) | The sketches of Stage Manager's screen that Mia chose or accepted, as pages and pictures. They show what she liked in the earlier work. Copies. |
 | [AGENTS.md](AGENTS.md) | The instructions for any AI agent that works here. |
 | [docs/development.md](docs/development.md) | How the development setup works, and why. |
 | [docs/adr/](docs/adr/README.md) | Records of decisions that would be hard to undo. |
+
+`HANDOFF.md` and `LOG.md` are the running record. `HANDOFF.md` says where the work stands and what
+Mia decided. `LOG.md` says what happened, entry by entry. Both are kept in the main checkout on
+Mia's Mac and are not in the repository. A clone or a worktree does not have them.
 
 ## Start
 
@@ -36,7 +49,9 @@ proj-mgmt repository. A copy here does not follow a later change to its original
 have a page of their own that says where they came from:
 [docs/stage-manager-sketches/README.md](docs/stage-manager-sketches/README.md).
 
-### The description of the engine
+### The description of the checking module
+
+The page describes the checking module. It does not describe the whole of Bouncer.
 
 The page is a copy of `proj-mgmt/stage-manager/docs/verification-engine-2026-12-03.md`, made on
 3 December 2026. The two files were identical, byte for byte, when the copy was made. The original
@@ -45,7 +60,8 @@ stays where it is.
 The page was written inside the proj-mgmt repository, in its `stage-manager/` folder. This folder
 sits beside proj-mgmt and not inside it, so three things in the page need that context.
 
-- It calls the engine "the verification engine". The name Bouncer came after it was written.
+- It calls the checking module "the verification engine". The name Bouncer came after it was
+  written, and the name now covers the whole rewrite.
 - It says that a path with no name before it is "in this folder". That folder is
   `proj-mgmt/stage-manager/`. For example, `tools/plan_done.py` is
   `proj-mgmt/stage-manager/tools/plan_done.py`.
