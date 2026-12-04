@@ -161,6 +161,11 @@ for the work on Bouncer.
 - Changes to `scripts/`, `.github/`, `.claude/`, `deny.toml`, `clippy.toml`, the lints in
   `Cargo.toml`, `rust-toolchain.toml` and this file go in a pull request of their own, with
   no other change in it, and a person merges it.
+- The check that counts on GitHub is the judge, kept in the repository `bouncer-judge`. It
+  fails a change in which `scripts/ci.sh`, `scripts/tree-hash.sh`, `scripts/status.sh`,
+  `deny.toml`, `clippy.toml`, `rustfmt.toml`, `rust-toolchain.toml`, `_typos.toml`, or a file
+  in `.cargo/` or `.config/` is not its own copy. Do not change those files. Say what should
+  change, and a person changes the judge first.
 - If a check is wrong, say so and stop. Do not work around it.
 
 ## Git
@@ -172,7 +177,7 @@ for the work on Bouncer.
 - Work on a branch. Never commit to `main`, never force-push, never merge a pull request.
   Merging is a person's decision, and Mia merges each pull request by hand. GitHub lets a
   change into `main` only through a pull request whose commits are signed and whose check
-  `ci-ok` passes, so sign every commit. GitHub asks for no approval. Every session uses Mia's
+  `judge / verdict` passes, so sign every commit. GitHub asks for no approval. Every session uses Mia's
   own GitHub credential, so GitHub cannot tell her from an agent. "Never merge" is therefore
   an instruction and not a lock. Keep it.
 - The pre-push hook refuses a push when there are changes that are not committed, or when
