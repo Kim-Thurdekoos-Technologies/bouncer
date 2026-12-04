@@ -269,13 +269,16 @@ the printed summary, and it refuses any outcome it does not know.
 ## Issue files
 
 `just issue-check` (`scripts/issue-check.sh [DIR]`) checks the form of the issue files in
-`issues/`. Each epic has a folder there, with `epic.md` and at most 10 slices named
-`01-<slug>.md`, `02-<slug>.md` and so on. The check holds each file to a fixed list of
-headings, keeps titles short and unique, keeps the text short, and asks every "Done when" item
-of a slice to name a test, a command or a check in backticks. Every limit is a constant at the
-top of the script. It prints one line for each problem, then PASS or FAIL. With no folder
-named, it passes when there is no `issues/` folder. A folder that was named and is not there
-fails.
+`issues/`: one folder for each epic, with `epic.md` and at most 10 slices named `01-<slug>.md`
+and so on. Each file must have the fixed headings, a short unique title and short text, and
+every "Done when" item of a slice names a test, a command or a check in backticks. The limits
+are constants at the top of the script. It prints one line for each problem, then PASS or
+FAIL. With no folder named and no `issues/` folder, it passes. A named folder that is not
+there fails.
+
+Mia accepted this way of filing issues on 4 December 2026 ("Yes I accept the price We'll
+implement your recommendations."). The limits are a proposal of the session that built the
+check, and she accepts them by merging.
 
 `scripts/tests/issue-check.sh` tests it on folders that it builds in a temporary place. That
 test is not a step of `scripts/ci.sh` yet. The judge keeps its own copy of that file, so a
