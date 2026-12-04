@@ -1,0 +1,8 @@
+/target/
+/.bouncer-dev/
+/.claude/worktrees/
+.DS_Store
+*.swp
+.env
+.env.*
+.claude/settings.local.json

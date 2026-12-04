@@ -1,0 +1,208 @@
+# Working on Bouncer
+
+This page says how the development setup works and why. The rules an agent must follow are in
+[AGENTS.md](../AGENTS.md). This page is the background to them.
+
+Last reviewed: 2026-12-04
+
+## The idea
+
+The slow way to build is in turns: write for a while, stop, run the whole suite, wait, read
+the result, go on. The waiting is paid again on every turn.
+
+Here the checks never stop running. A watcher sees each change, checks it in the background,
+and files the result under the exact state of the files that it judged. Whoever is writing
+goes on writing, and the answer is usually there before it is asked for.
+
+## One script, one meaning of "pass"
+
+`scripts/ci.sh` is the only place where the checks are listed.
+
+| Step | Command |
+|---|---|
+| fmt | `cargo fmt --all --check` |
+| typos | `typos` |
+| clippy | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
+| test | `cargo nextest run --workspace --locked --profile ci` |
+| doctest | `cargo test --workspace --doc --locked` |
+| deny | `cargo deny --offline check bans licenses sources` |
+| guards | `scripts/tests/guards.sh` |
+| agent | `scripts/tests/agent.sh` |
+
+The watcher, `just ci`, the pre-push hook and the GitHub workflow all run this file. Every
+step runs even when an earlier one fails, so one run shows every problem.
+
+No step may depend on the date or the network. That is why the check for known security
+problems (`cargo deny check advisories`) is not in the list: its answer can change while the
+code stays the same. It runs on a timer on GitHub, and `just advisories` runs it by hand.
+
+## Results are filed under the tree hash
+
+`scripts/tree-hash.sh` prints the git tree hash of the working directory as it is: committed
+files, changes that are not committed, and new files that are not ignored. Two directories
+with the same hash hold the same files.
+
+Each run writes `.bouncer-dev/ci/<tree>/`:
+
+| File | What it holds |
+|---|---|
+| `result` | PASS, FAIL or VOID |
+| `steps.tsv` | For each step: its name, exit code, seconds and command |
+| `<step>.log` | What the step printed |
+
+Three things follow from this.
+
+- **A pass is used again.** When the tree already has a PASS, `scripts/ci.sh` says so and
+  runs nothing. With the watcher running, `just ci` and the pre-push hook take about a
+  second. `--force` runs everything again.
+- **A result cannot be out of date.** It is looked up by the hash of the files as they are
+  now. If the files changed, there is no result yet.
+- **A run that was overtaken counts for nothing.** The hash is taken at the start and at the
+  end. If they differ, the result is VOID.
+
+The hash covers the code, `Cargo.lock` and `rust-toolchain.toml`. It does not cover the
+versions of the tools that `just setup` installs. After a tool is upgraded, use
+`just ci --force`.
+
+## The watcher
+
+`just watch` runs `scripts/watch.sh`. Every two seconds it takes the tree hash. When the
+hash is new it stops any run under way and starts the checks on the new tree.
+
+It builds in directories of its own (`target/watch`, and a build directory of its own
+outside the repository). Cargo lets one process at a time use a build directory. Without the
+separation, a `cargo` command typed by a person or an agent would wait for the watcher, and
+the watcher for it. The price is that the code is compiled twice.
+
+Only one watcher runs in a checkout. A second one stops at once with a message.
+
+It polls and does not listen for file events, because file events do not arrive reliably on
+every kind of mount, and a missed event would be a missed check.
+
+To keep it running on a server, start it in `tmux`, or as a systemd user service whose
+command is `just watch` in the checkout.
+
+## Claude Code's stop hook
+
+`.claude/settings.json` registers `.claude/hooks/stop-gate.sh`. When Claude is about to end
+its turn, the hook asks `scripts/status.sh --wait 90`. If the checks fail on the files as
+they are, Claude is sent back to work with the failing output in front of it.
+
+The hook does nothing when no watcher is running, so it costs nothing in a session that is
+only a conversation. It sends Claude back once and not twice in a row.
+
+## Build speed
+
+- `.cargo/config.toml` puts the intermediate build files outside the repository, in one
+  directory for each checkout. Git worktrees then never share or fight over them, and the
+  finished binaries still land in `target/`.
+- The `dev` profile keeps line numbers for backtraces and drops the rest of the debug
+  information, which shortens linking.
+- On Linux on arm64 the default linker is the slow part of a build once there is real code.
+  `mold` is faster. It is a setting for the machine and not for the repository, because a
+  machine without `mold` could not build at all. Put this in `~/.cargo/config.toml`:
+
+  ```toml
+  [target.aarch64-unknown-linux-gnu]
+  rustflags = ["-C", "link-arg=-fuse-ld=mold"]
+  ```
+
+  Use `x86_64-unknown-linux-gnu` on an Intel or AMD machine, though there the default linker
+  is already a fast one.
+
+Worth adding later, when there is enough code for them to matter: `sccache` for the first
+build in a new worktree, and splitting crates so that less is rebuilt after a change. Not
+worth adding now: the Cranelift backend and the parallel compiler front end, which both need
+the nightly toolchain.
+
+## Several agents at once
+
+All agents run in one sbx sandbox. Each has a git worktree, a branch and a watcher of its
+own. The worktrees are in `.claude/worktrees/`, inside the repository, because that is the
+only directory the sandbox shares with the host. That directory is in `.gitignore`, so a
+worktree does not change the tree hash of the main checkout.
+
+`just agent <name> [prompt]` (`scripts/agent.sh`) is the one way to start an agent. It:
+
+- refuses to run outside the sandbox (`IS_SANDBOX` must be 1);
+- makes `.claude/worktrees/<name>` on the branch `<name>`, from `origin/main`, or from `main`
+  when there is no remote. It makes worktrees one at a time, under a lock;
+- starts Claude in the worktree and `scripts/watch.sh` beside it, in the tmux session
+  `bouncer-<name>`, with `CARGO_BUILD_JOBS` and `NEXTEST_TEST_THREADS` set to a quarter of
+  the cores (`BOUNCER_AGENT_JOBS` changes that).
+
+`just agents` lists every checkout and fails when the main checkout has changes or is not on
+`main`. Its CHECKS column is what each checkout's own `.bouncer-dev/` holds. It is a record
+and not a verdict. `just agent-rm <name>` removes a worktree only when it is clean and its
+commits are on a remote. It deletes the branch only when `main` holds all of it.
+
+The first time Claude starts in a worktree it asks whether the folder is trusted. Attach to
+the session (`tmux attach -t bouncer-<name>`) and answer. The answer covers the repository.
+
+Three guards keep work in the worktrees:
+
+| Guard | What it refuses | What it cannot stop |
+|---|---|---|
+| `.claude/hooks/worktree-guard.sh` | An edit by Claude's Edit, Write or NotebookEdit tool outside the session's own worktree. | A file written by a shell command. A path spelled in another case, where the file system ignores case. |
+| `scripts/guard.sh commit` (pre-commit) | A commit on `main`, and in the sandbox any commit in the main checkout. | `git commit --no-verify`, a fast-forward `git merge`, `git branch -f`. |
+| `scripts/guard.sh push` (pre-push) | A push that changes `main` on the remote. | `git push --no-verify`. |
+
+Only branch rules on GitHub cannot be skipped from this machine. They are not set yet.
+
+A session that was started in the main checkout has no worktree. The edit guard lets it
+write only to `.bouncer-dev/` there, until its current folder is inside a worktree. The stop
+hook judges the checkout a session was started in. It follows a session into a worktree only
+when the session was started in the main checkout.
+
+Build directories are per checkout, so agents do not block each other. Results are filed by
+tree hash, and each worktree has its own `.bouncer-dev/`. Each worktree costs two build
+directories under `~/.cargo/build/`, and nothing removes them.
+
+`scripts/tests/guards.sh` tests the guards and `scripts/tests/agent.sh` tests the launcher.
+Both are steps in `scripts/ci.sh`.
+
+## Merge review
+
+`/merge-review` in Claude Code, or the file `.claude/skills/merge-review/SKILL.md` for any
+other agent or a person.
+
+`scripts/review-evidence.sh` collects what the review rests on, in
+`.bouncer-dev/review/<tree>/`: the diff, the result of the checks, the advisories check when
+a dependency changed, and a mutants run when Rust source changed. The mutants run breaks each
+changed line on purpose and reports any break that no test noticed.
+
+The review then reads the change through four lenses in separate subagents, tries to knock
+down each finding in another subagent, and gives one of five verdicts: MERGE, MERGE AFTER
+FIXES, DO NOT MERGE, SPLIT or CANNOT ASSESS.
+
+## GitHub
+
+The repository has no remote yet. These files are ready for when it has one. **None of the
+workflows has been run on GitHub.**
+
+| File | What it does |
+|---|---|
+| `.github/workflows/ci.yml` | Runs `scripts/ci.sh` and checks the workflow files with `zizmor`. The job `ci-ok` passes only when every other job passed. |
+| `.github/workflows/advisories.yml` | Checks the dependencies for known security problems, every day and when a dependency changes. |
+| `.github/dependabot.yml` | Weekly updates for crates and for actions, with a seven-day wait after each release. |
+| `.github/pull_request_template.md` | Asks for the tree hash, the result and the verdict. |
+
+Every action is pinned to a commit and not to a tag, and the workflows may only read the
+repository.
+
+To do by hand once the repository is on GitHub:
+
+1. **Branch rules for `main`.** Require a pull request, require the check `ci-ok`, and
+   block force pushes. On a private repository this needs GitHub Pro or Team.
+2. **Automatic review of pull requests by Claude.** There are two ways, and the choice is
+   open. The managed Claude Code Review app needs a Claude Team or Enterprise plan and no
+   workflow file. The `anthropics/claude-code-action` workflow needs a secret, either
+   `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. No such workflow is in this repository
+   yet, because it spends money on every pull request and needs that choice first.
+3. **A runner on your own server.** GitHub's own runners for private repositories have two
+   cores. A self-hosted runner on the server keeps warm caches and uses every core. Use it
+   only while the repository is private, because a pull request runs its code on that
+   machine.
+
+Not available to a private repository without a paid plan above Team, so left out: the merge
+queue, CodeQL, the dependency review action, and secret scanning.
