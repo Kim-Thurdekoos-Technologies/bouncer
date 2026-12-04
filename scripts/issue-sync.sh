@@ -49,8 +49,8 @@
 #      comments, and none is written when a pull request has 100 commits. Epics, and issues
 #      this run created, get none. When the open pull requests cannot be read, it writes no
 #      status and says so.
-#      --dry-run prints the text it would write. The form of the comment is a proposal of the
-#      planning session, and Mia accepts it by merging.
+#      The form of the comment is a proposal of the planning session, and Mia accepts it by
+#      merging.
 # The type and the parent are set only when an issue is created. When gh creates the issue and
 # then fails to set them, a later run does not repair that.
 # It closes only in step 7 and comments only in step 8. It never reopens or deletes an issue or a
@@ -71,7 +71,11 @@ set -euo pipefail
 export LC_ALL=C
 
 MAX_ISSUES=1000
-MAX_PRS=100
+# GitHub refuses gh pr list --json commits for 50 pull requests or more: gh asks for 100 commits
+# with 100 authors each, and GitHub counts the possible nodes first. The orchestrator ran it with
+# gh 2.106.0 on 4 December 2026: --limit 100 and 50 failed (1,000,000 and 505,050 nodes, over the
+# limit of 500,000), and 49 and 30 passed.
+MAX_PRS=30
 # gh reads the first 100 commits of each pull request and the first 100 comments of each issue.
 MAX_COMMITS=100 MAX_COMMENTS=100
 LABEL=no-file
@@ -384,6 +388,5 @@ while read -r what num f cid others foreign; do
       || die "the call gh api PATCH for comment $cid failed, for $f."
   fi
   printf '%s%-7s #%s  %s\n' "$dry" status "$num" "$f"
-  if [ -n "$dry" ]; then sed 's/^/    /' "$tmp/s$num"; fi
 done < "$tmp/status"
 echo "issue-sync: ${dry}create $creates, update $updates, label $labels, close $closes, status $statuses, same $same"
