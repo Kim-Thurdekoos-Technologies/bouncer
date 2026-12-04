@@ -289,28 +289,26 @@ check, and she accepts them by merging.
 `scripts/tests/issue-check.sh` tests it on folders that it builds in a temporary place. That
 test and the check itself are steps of `scripts/ci.sh`.
 
-`scripts/issue-sync.sh [--dry-run]` files each issue file as an issue on GitHub. It runs the
-check first and refuses when it fails. It creates each missing issue, the epic as an Epic and
-each slice as a Task under its epic, and updates a title or a body that has changed. The last
-line of each body names its file, and that line is how the script finds the issue again. An
-open issue that belongs to no file gets the label `no-file`. It closes a slice's issue when a
-commit that `origin/main` reaches has the line `Closes-slice: <path>`, as
-[issues/README.md](../issues/README.md) says. It keeps one status comment on each slice's issue,
-edited in place, that names that commit and the open pull requests that name the slice, each
-with its note from a `Slice-note:` line when the rules in [issues/README.md](../issues/README.md)
-let it be shown. When it cannot read the open pull requests, it writes no status and says so.
-When the checkout is shallow, it prints that closes were not looked at. It never reopens or
-deletes an issue or a comment. The job `.github/workflows/issues.yml` runs it on GitHub, on `main`, and the workflow
-file says when. So there is no `just` command for it. It first ran there on 4 December 2026. Its own edits and
-labels start no run, because GitHub starts no workflow for an event that a job makes with its own
-token.
-An issue belongs to its file by the file's path, so a file whose issue is open is not renamed
-or renumbered. A file with no issue whose title is that of an open issue refuses the run. The
-message says the way out: put the old name back, or close that issue on GitHub and the next run
-files a new one. The issue types Epic and Task must exist in the organisation. Before it
-creates an issue, also in `--dry-run`, it reads the types and refuses when one it needs is missing.
-`--dry-run` prints what it would do and writes nothing. Its test,
-`scripts/tests/issue-sync.sh`, uses a stand-in for `gh`. It is a step of `scripts/ci.sh`.
+`scripts/issue-sync.sh [--dry-run]` files each issue file as an issue on GitHub. It runs the check
+first and refuses when it fails. It creates each missing issue, the epic as an Epic and each slice
+as a Task under its epic, and updates a title or a body that has changed. The last line of each body
+names its file, and that line is how the script finds the issue again. An open issue that belongs to
+no file gets the label `no-file`. It closes a slice's issue when a commit that `origin/main` reaches
+has the line `Closes-slice: <path>`, as [issues/README.md](../issues/README.md) says. It keeps one
+status comment on each slice's issue, edited in place, that names that commit and the open pull
+requests that name the slice, each with its note from a `Slice-note:` line when the rules in
+[issues/README.md](../issues/README.md) let it be shown. When it cannot read the open pull requests,
+it writes no status and says so. When the checkout is shallow, it prints that closes were not looked
+at. It never reopens or deletes an issue or a comment. The job `.github/workflows/issues.yml` runs
+it on GitHub, on `main`, and the workflow file says when. So there is no `just` command for it. It
+first ran there on 4 December 2026. Its own edits and labels start no run, because GitHub starts no
+workflow for an event that a job makes with its own token. An issue belongs to its file by the
+file's path, so a file whose issue is open is not renamed or renumbered. A file with no issue whose
+title is that of an open issue refuses the run. The message says the way out: put the old name back,
+or close that issue on GitHub and the next run files a new one. The issue types Epic and Task must
+exist in the organisation. Before it creates an issue, also in `--dry-run`, it reads the types and
+refuses when one it needs is missing. `--dry-run` prints what it would do and writes nothing. Its
+test, `scripts/tests/issue-sync.sh`, uses a stand-in for `gh`. It is a step of `scripts/ci.sh`.
 
 ## Merge review
 

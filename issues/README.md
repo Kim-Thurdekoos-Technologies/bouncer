@@ -47,16 +47,18 @@ all of these hold:
 - It holds no web link: no `://` and no `www.`, in any letter case.
 - It holds no issue reference `GH-<number>`, in any letter case.
 
-Otherwise the comment says that a note was given and not shown. Of the text that GitHub shows
-as a link, only web links and issue references are kept out. A commit hash in a note is shown,
-and GitHub may show it as a link. The comment says that a note comes from the pull request's
-commits. The note is the words of whoever wrote the commit, and not the job's. A note cannot be
-taken back, only replaced by a newer one. A line that is exactly `Slice-note:` changes nothing.
-The comment is the job's: an edit made there is overwritten. Only a comment that the account
-running the job wrote counts as the status comment. When an issue has a status comment of another account and none of the job's own, the
-job writes no status there until a person deletes that comment. So if the account that runs the
-job changes, delete its old status comments. When the job may not read pull requests, it prints
-that statuses were not written.
+Otherwise the comment says that a note was given and not shown. Of the text that GitHub shows as a
+link, only web links and issue references are kept out. A commit hash in a note is shown, and GitHub
+may show it as a link. The comment says that a note comes from the pull request's commits. The note
+is the words of whoever wrote the commit, and not the job's. This keeps the rule in AGENTS.md to say
+where the work stands in the pull request, not in issue comments. The job writes the status comment,
+the note is one line taken from a commit, and nobody writes on the issue by hand. A note cannot be
+taken back, only replaced by a newer one. A line that is exactly `Slice-note:` changes nothing. The
+comment is the job's: an edit made there is overwritten. Only a comment that the account running the
+job wrote counts as the status comment. When an issue has a status comment of another account and
+none of the job's own, the job writes no status there until a person deletes that comment. So if the
+account that runs the job changes, delete its old status comments. When the job may not read pull
+requests, it prints that statuses were not written.
 
 **The job.** `.github/workflows/issues.yml` runs the script on `main`, and the workflow file
 says when. A run gives an open issue with no file the label `no-file`, and it overwrites an edit
