@@ -1,18 +1,34 @@
 name: issues
 
-# Files the issue files in issues/ as issues on GitHub. It runs after a merge to main that
-# changes issues/ or the two scripts. It also runs when an issue is opened, edited, reopened or
-# loses a label, so that an open issue with no file gets its label in that run and not at the
-# next merge. Every such run is the full run of scripts/issue-sync.sh, as after a merge. The
-# header of that script says what a run does with each issue.
-# The script checks the form first and writes nothing when the check fails. Started by hand, it
-# only prints what it would do, unless dry_run is switched off.
-# Its own edits and labels start no run. GitHub starts no workflow for an event that a job
-# makes with its own GITHUB_TOKEN.
+# Runs scripts/issue-sync.sh, which files the issue files in issues/ as issues on GitHub. Every
+# run is a full run of that script. The header of the script says what a run does. Step 7 of it
+# closes the issue of a slice when a commit on main has its "Closes-slice:" line. Step 8 keeps
+# one status comment on each slice's issue. Some triggers and rights here are there for those
+# two steps.
+# A run starts:
+# - after every push to main. There is no paths filter, because a merge that changes no issue
+#   file can still close a slice's issue (step 7) and change its status comment (step 8).
+# - when a pull request is opened, reopened, pushed to or closed, on any base, so that a stacked
+#   pull request counts too. This keeps the status comment (step 8) up to date.
+# - when an issue is opened, edited, reopened or loses a label, so that an open issue with no
+#   file gets its label in that run and not at the next merge.
+# - by hand. Then it only prints what it would do, unless dry_run is switched off.
+# Why the rest is as it is:
+# - pull-requests: read lets step 8 list the open pull requests and their commits.
+# - The checkout takes main with its whole history. Steps 7 and 8 read the commits of
+#   origin/main. In a shallow copy step 7 closes nothing, and step 8 says that the commits on
+#   main were not read.
+#   With "ref: main" the scripts and the issue files a run uses are main's, whatever started the
+#   run. This does not cover a pull request that changes this file itself, because GitHub runs
+#   that pull request's copy of the file. The job is skipped for a pull request from a fork, as
+#   said at the job below.
+# The job's own writes to issues start no run. GitHub starts no workflow for an event that
+# a job makes with its own GITHUB_TOKEN.
 on:
   push:
     branches: [main]
-    paths: ["issues/**", "scripts/issue-sync.sh", "scripts/issue-check.sh"]
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -25,14 +41,36 @@ on:
 permissions:
   contents: read
   issues: write
+  pull-requests: read
 
-# One run at a time, and a run that has started is never cut off half way.
+# One run that writes at a time, and a run that has started is never cut off half way. GitHub
+# keeps one waiting run in a group and cancels an older waiting one. Each run is a full run, so
+# the newest one does the work of the one it replaced. A run that writes nothing gets a group of
+# its own, so that it never replaces one that writes. A run writes nothing when its job is
+# skipped, or when it is a dry run. The first three tests below are the job's "if" turned
+# around, and must stay so. The last one is the dry run.
 concurrency:
-  group: issues
+  group: >-
+    ${{ ((github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
+        || github.actor == 'dependabot[bot]'
+        || (github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name != github.repository)
+        || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
+      && format('issues-no-write-{0}', github.run_id) || 'issues' }}
   cancel-in-progress: false
 
 jobs:
   file:
+    # The job is skipped in three cases, because each would fail or do the wrong thing:
+    # - A run started by hand on a branch other than main.
+    # - A run that Dependabot started. GitHub gives it a read-only token, so every write fails.
+    # - A pull request from a fork. GitHub gives it a read-only token too. A pull request whose
+    #   head repository was deleted counts as one from a fork.
+    if: >-
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+      && github.actor != 'dependabot[bot]'
+      && (github.event_name != 'pull_request'
+        || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     env:
@@ -41,6 +79,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
+          fetch-depth: 0
           persist-credentials: false
       - name: The gh here knows the flags the script uses
         run: |
