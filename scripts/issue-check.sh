@@ -33,8 +33,7 @@ usage() {
 }
 case "$#:${1:-}" in
   0:) dir="$(cd "$(dirname "$0")/.." && pwd)/issues" ;;
-  1:-* | 1:) usage ;;
-  1:*) dir=${1%/} ;;
+  1:[!-]*) dir=${1%/} ;;
   *) usage ;;
 esac
 if [ ! -d "$dir" ] && [ "$#" = 0 ]; then
