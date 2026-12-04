@@ -120,8 +120,14 @@ How to write an entry:
 - **Checked on the Mac, read-only:** all three trees named in the request are in `.git`.
   `flock`, `nproc`, `setsid`, `tmux`, `just`, `typos`, `cargo-nextest` and `cargo-deny` are
   missing, and `realpath -m` is refused. So the evidence step cannot run on this host.
-- **Written:** the decision in `HANDOFF.md`, a line under "Where we are" there, and a note at
-  the top of `.bouncer-dev/review/HANDOFF.md`.
+- **The edit guard refused this session.** `.claude/hooks/worktree-guard.sh` calls
+  `realpath -m`. The Mac's `realpath` has no `-m`, so the guard refuses every Edit and Write
+  from a session there. This entry went in through the shell before the session saw the
+  refusals, so the lines it named were never written. The session told Mia, and wrote
+  nothing more itself.
+- **Written later:** the planning session wrote the decision into `HANDOFF.md` at 03:12Z,
+  from this entry. Mia ran a script that this session prepared. The script put a note at the
+  top of `.bouncer-dev/review/HANDOFF.md` and corrected this entry.
 - **Next:** whoever starts the building reminds Mia that the review is owed.
 
 ## 2026-12-04T02:42Z, planning session (Fable, working from `dev/`)
@@ -260,3 +266,51 @@ How to write an entry:
   clone on a branch named `first-files`, scan the copy for secrets, commit it signed, push the
   branch and open pull request number 1. Then a second branch, `code-owners`, with one file
   that names Mia as the code owner of every path, and its pull request.
+
+## 2026-12-04T03:32Z, planning session (Fable, working from `dev/`)
+
+- **Pull request number 1 is open:** https://github.com/Kim-Thurdekoos-Technologies/bouncer/pull/1
+  It is the branch `first-files`. Its first commit, `7f3e33c`, holds the 87 files and has the
+  tree `b5a5c8dc59aa122d34ee180efd14f6733c4a0b9d`. The commit is signed. `gitleaks` printed
+  "no leaks found" for the copy before it was committed.
+- **Pull request number 2 is open:** https://github.com/Kim-Thurdekoos-Technologies/bouncer/pull/2
+  It is the branch `code-owners`, with one file, `.github/CODEOWNERS`, and the rule
+  `* @athurdekoos`. No check runs on it, because it starts from the empty first commit.
+- **GitHub ran the checks for the first time, on its own machines. Run 1 failed in two steps:**
+  - `typos`, exit 2. It flags Mia's words where this log and `HANDOFF.md` quote them as she
+    typed them, for example "error: `seperate` should be `separate`" at `LOG.md:70`. There
+    were eight such errors, all inside her quotes.
+  - `deny`, exit 1: "failed to download `anstyle-wincon v3.0.12`", "attempting to make an HTTP
+    request, but --offline was specified". GitHub's machine had fetched only the crates it
+    builds, and the step reads every crate in `Cargo.lock`.
+  - `fmt`, `clippy`, `test`, `doctest`, `guards` and `agent` printed "ok". The job `workflows`
+    passed.
+- **One fix, as its own signed commit on the same branch, `c2228ef`:** a step in
+  `.github/workflows/ci.yml` that runs `cargo fetch --locked` before `scripts/ci.sh`.
+  `scripts/setup.sh` runs the same command on a development machine. The check is not changed.
+  This file is under `.github/`, and `AGENTS.md` asks for such a change in a pull request of
+  its own. It is a separate commit in pull request number 1, because nothing can merge before
+  that one. Mia sees it there before she merges.
+- **Run 2, on tree `a39c831505144d054933f61ce71e8de9f3ce0d0e`:** `deny` printed "ok". Only
+  `typos` fails, and `ci-ok` fails with it.
+- **Not fixed, because it is Mia's to decide:** two rules meet. The record quotes her words as
+  she typed them, and the spelling check reads the record. `_typos.toml` already has one
+  exclusion that she allowed by name. This session did not add another.
+- **The fix in `ci.yml` is on the branch only.** The files in this folder do not have it until
+  pull request number 1 is merged and this folder is set to follow `origin/main`.
+- **A hook refused one command again** because the shell stood in this folder. This session
+  moved the shell to `dev/` and ran the same command. No guard was skipped.
+- **Next:** Mia's word on the spelling check. Then a green run, her merge of both pull
+  requests, the rule set, and the builder's credential.
+
+## 2026-12-04T03:36Z, planning session (Fable, working from `dev/`)
+
+- **Mia said, first:** "fix my spelling error in the log automatically please". She stopped
+  that request and then said: "Yeah lets leave log.md and handoff.md out of the spelling
+  check."
+- **How it was read:** the second message stands. `LOG.md` and `HANDOFF.md` are left out of the
+  spelling check, and her words stay as she typed them. Nothing in a quote was corrected.
+- **About to do:** add the two files to the exclusions in `_typos.toml`, with her permission
+  and its date in the comment, as its own signed commit on the branch `first-files`. A second
+  commit brings `LOG.md` and `HANDOFF.md` on the branch up to date with this folder. Then wait
+  for the checks.

@@ -7,24 +7,21 @@ has the order of the work, and `LOG.md` has what happened.
 
 Update this block when a stage ends or a sheet of decisions is answered.
 
-- **4 December 2026, 03:12Z.** Stage 1 of `PLAN.md` is under way. Nothing of the engine is
+- **4 December 2026, 03:32Z.** Stage 1 of `PLAN.md` is under way. Nothing of the engine is
   built.
 - **Done on GitHub, on Mia's word:** the private repository
   `Kim-Thurdekoos-Technologies/bouncer` exists and is empty. Its board is number 11, "bouncer
   board". `Pigeon-bit` is an ordinary member of the organisation with write access to `bouncer`,
   and Mia is the only owner. The repository runs only GitHub's own actions and two named
   actions, each pinned by hash.
-- **Waiting on Mia, first:** one empty commit on `main`. The kit's hook refuses a push to
-  `main` by an agent, and an empty repository has no branch to open a pull request against.
-  The planning session gave her the command.
-- **Ready for when `main` exists:** a copy of the 87 files, in the planning session's scratch
-  folder. `gitleaks` 8.30.1 found no secret in it at 02:59Z. A test showed that a signed commit
-  can be made on the Mac.
-- **Not confirmed:** that the checks pass on the files as they are. The Mac lacks `flock` and
-  other tools the scripts need. GitHub will run the checks on pull request number 1.
-- **Waiting on Mia, after that:** to merge pull request number 1 and the pull request for the
-  code owners file, to make the builder's credential while signed in as `Pigeon-bit`, and the
-  clean-up steps of sheet 2.
+- **Pull request number 1** holds the 87 files, and one more commit that lets the `deny` step
+  run on GitHub. **Pull request number 2** holds the code owners file. Both are open and not
+  merged. `main` has one empty commit, which Mia made.
+- **The checks ran on GitHub at 03:11Z.** Every step printed "ok" but `typos`. It flags Mia's
+  words where `LOG.md` and this file quote them as she typed them.
+- **Waiting on Mia, first:** her word on the spelling check and her quoted words.
+- **Waiting on Mia, after that:** to merge both pull requests, to make the builder's credential
+  while signed in as `Pigeon-bit`, and the clean-up steps of sheet 2.
 - **Waiting on Mia, and not blocking:** her handoff about `merge-review` as an automatic
   reviewer on GitHub. Ask her again.
 - **Owed to Mia:** a reminder, when the building of Bouncer starts, that the sandbox session
