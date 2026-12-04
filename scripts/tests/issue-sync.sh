@@ -702,6 +702,28 @@ done
 
 begin
 pr 4 "W"$'\n\n'"$R"
+jq --arg m "$M" 'map(if .number == 2 then .comments = [{body: "Hi", url: "https://example.invalid/issues/2#issuecomment-5"},
+  {body: ($m + "\nold"), url: "https://example.invalid/issues/2#issuecomment-7"},
+  {body: ($m + "\r\nolder"), url: "https://example.invalid/issues/2#issuecomment-8"}] else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "with two comments that start with the marker, the run passes" sync
+says "marker  #2  has 1 other comment(s) with the marker. The job keeps the oldest up to date and deletes none."
+check 0 "  and edits only the oldest of them" \
+  test "$(grep -o 'issues/comments/[0-9]*' "$GH_FAKE/log")|$(writes)|$(issue 2 '.comments[1].body')" = "issues/comments/7|1|$(want 'Pull request #4 is open.')"
+begin
+pr 4 "W"$'\n\n'"$R"
+jq --arg m "$M" --arg w "$(want 'Pull request #4 is open.')" 'map(if .number == 2 then .comments = [
+  {body: ($m + "\nold"), url: "https://example.invalid/issues/2#issuecomment-7"},
+  {body: $w, url: "https://example.invalid/issues/2#issuecomment-8"}] else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "when only the newer marker comment holds the text, the oldest is edited" \
+  test "$(sync > /dev/null && grep -o 'issues/comments/[0-9]*' "$GH_FAKE/log")" = "issues/comments/7"
+: > "$GH_FAKE/log"
+check 0 "when the oldest is up to date, the run passes" sync
+says "marker  #2  has 1 other comment(s) with the marker. The job keeps the oldest up to date and deletes none."
+check 0 "  and writes nothing" test "$(writes)" = 0
+begin
+pr 4 "W"$'\n\n'"$R"
 jq --arg m "$M" 'map(if .number == 2 then .comments = [{body: ($m + "\nold"), url: "https://example.invalid/issues/2#issuecomment-12a"}] else . end)' \
   "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
 check 1 "a status comment whose id is not all digits stops the run" sync
@@ -740,10 +762,11 @@ check 0 "--dry-run comments nowhere" test "$(sync --dry-run > /dev/null && write
 
 # Comments made above: 1 + 1 (five) + 1 (merged) + 1 (99) + 3 (main) + 1 (shallow) + 1 (failed)
 # + 2 (after it) + 1 (next run) + 1 (hostile). Edits: 1 (new pull request) + 1 (gone) + 1 (six)
-# + 1 (subject) + 1 (two commits) + 1 (state not understood) + 1 (shallow) + 1 (failed).
-check 0 "the section makes 13 comments, each with --body-file, and 8 edits, each by PATCH" \
+# + 1 (subject) + 1 (two commits) + 1 (state not understood) + 1 (shallow) + 2 (oldest)
+# + 1 (failed).
+check 0 "the section makes 13 comments, each with --body-file, and 10 edits, each by PATCH" \
   test "$(grep -c -x -E 'gh \[issue\] \[comment\] \[[0-9]+\] \[--body-file\] \[[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[comment]' "$GH_FAKE/all")|$(grep -c -x -E 'gh \[api\] \[-X\] \[PATCH\] \[repos/\{owner\}/\{repo\}/issues/comments/[0-9]+\] \[-F\] \[body=@[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[PATCH]' "$GH_FAKE/all")" \
-  = "13|13|8|8"
+  = "13|13|10|10"
 check 1 "the epic never gets a comment" grep -E '\[comment\] \[1\]|comments/9\]' "$GH_FAKE/all"
 check 1 "nothing is ever reopened, deleted or unlabelled" \
   grep -i -E '\[(reopen|delete|--remove-label)\]' "$GH_FAKE/all"
