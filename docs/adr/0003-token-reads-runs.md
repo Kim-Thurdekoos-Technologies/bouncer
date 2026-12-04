@@ -1,8 +1,9 @@
 # 0003 The sandbox token reads runs and issues
 
-**Status:** Proposed. Written by Claude on 2026-12-04. Mia already made the change on GitHub
-on 2026-12-04. What is proposed is this written account of it. It adds to point 4 of the
-decision in record 0002.
+**Status:** Accepted on 2026-12-04. The planning session asked Mia whether she accepts the
+record as written, and she said "yes". Written by Claude on 2026-12-04. Mia had already made
+the change on GitHub on 2026-12-04. What she accepted is this written account of it. It adds
+to point 4 of the decision in record 0002.
 
 ## Context
 
