@@ -718,17 +718,24 @@ echo '[]' > "$GH_FAKE/prs.json"
 check 0 "with no pull request and a status comment there, it says only that the commits were not read" \
   test "$(shallow && text 2)|$(issue 2 '.comments | length')" = "$(want "$nr")|1"
 
-for prs in fail full bad empty; do
+keep_path=$PATH
+for prs in fail full bad empty count; do
   begin
   printf 'Read\n\n%s\n' "$R" | say
+  # Every list that jq can read can also be counted, so for "count" a jq that fails on the count stands in.
+  # shellcheck disable=SC2016 # The $ in the stand-in are for the stand-in's shell.
   case "$prs" in
     fail) rm "$GH_FAKE/prs.json" && why="the call gh pr list failed" ;;
     full) jq -n '[range(1; 31) | {number: ., commits: []}]' > "$GH_FAKE/prs.json" \
       && why="30 pull requests came back, the limit, so some may be missing" ;;
     bad) echo 'not json' > "$GH_FAKE/prs.json" && why="jq could not read the list that gh pr list gave" ;;
     empty) : > "$GH_FAKE/prs.json" && why="gh pr list printed no list" ;;
+    count) mkdir -p "$tmp/jqbin" && printf '#!/bin/sh\ncase "$*" in *"max // 0"*) exit 5 ;; esac\nexec %s "$@"\n' \
+      "$(command -v jq)" > "$tmp/jqbin/jq" && chmod +x "$tmp/jqbin/jq" && PATH="$tmp/jqbin:$PATH" \
+      && why="jq could not count the commits of the pull requests" ;;
   esac
   check 0 "when the pull requests cannot be read ($prs), the run passes" sync
+  PATH=$keep_path
   says "statuses not written: $why."
   says "close 1, status not read, same 3"
   check 0 "  and it closes, and writes no status" test "$(closed)|$(writes)" = "2 |1"
@@ -784,6 +791,19 @@ check 0 "when the job's own comments come back as another account's, a second ru
 says "foreign #2  $F It writes no status for this issue until a person removes them."
 check 0 "  and the two runs make one comment in total" test "$(grep -c -F '[comment]' "$GH_FAKE/log")" = 1
 rm "$GH_FAKE/foreign"
+begin
+jq -n --arg r "$R" '[{number: 4, commits: [{messageHeadline: "W", messageBody: $r}]},
+  {number: 5, commits: [range(0; 100) | {messageHeadline: "W", messageBody: ""}]}]' > "$GH_FAKE/prs.json"
+check 0 "a pull request with 100 commits after a short one passes" sync
+says "statuses not written: a pull request came back with 100 commits, the limit, so some may be missing."
+check 0 "  and nothing is written" test "$(writes)" = 0
+begin
+pr 4 "W"$'\n\n'"$R"
+jq --arg m "$M" 'map(if .number == 2 then .comments = [{body: ($m + " More.\nold"), viewerDidAuthor: true,
+  url: "https://example.invalid/issues/2#issuecomment-7"}] else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "a comment whose first line only starts with the marker is not the status comment" \
+  test "$(sync > /dev/null && grep -c -F '[PATCH]' "$GH_FAKE/log")|$(issue 2 '.comments | length')" = "0|2"
 for n in 99 100; do
   begin
   jq -n --arg r "$R" --argjson n "$n" '[{number: 4, commits: [range(0; $n) | {messageHeadline: "W", messageBody: $r}]}]' \
@@ -847,12 +867,12 @@ check 0 "--dry-run comments nowhere" test "$(sync --dry-run > /dev/null && write
 
 # Comments made above: 1 + 15 (notes) + 1 (newest) + 1 (five) + 1 (merged) + 1 (29) + 1 (person's only) + 3 (main)
 # + 1 (shallow) + 1 (failed) + 2 (after it) + 1 (next run) + 1 (hostile) + 1 (foreign twice)
-# + 1 (99 commits) + 2 (99 comments) + 1 (100 comments). Edits: 1 (new pull request) + 1 (gone)
+# + 1 (starts with the marker) + 1 (99 commits) + 2 (99 comments) + 1 (100 comments). Edits: 1 (new pull request) + 1 (gone)
 # + 1 (six) + 1 (subject) + 1 (person's first) + 1 (two commits) + 1 (state not understood)
 # + 1 (shallow) + 1 (foreign) + 2 (oldest) + 1 (failed).
-check 0 "the section makes 35 comments, each with --body-file, and 12 edits, each by PATCH" \
+check 0 "the section makes 36 comments, each with --body-file, and 12 edits, each by PATCH" \
   test "$(grep -c -x -E 'gh \[issue\] \[comment\] \[[0-9]+\] \[--body-file\] \[[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[comment]' "$GH_FAKE/all")|$(grep -c -x -E 'gh \[api\] \[-X\] \[PATCH\] \[repos/\{owner\}/\{repo\}/issues/comments/[0-9]+\] \[-F\] \[body=@[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[PATCH]' "$GH_FAKE/all")" \
-  = "35|35|12|12"
+  = "36|36|12|12"
 check 1 "the epic never gets a comment" grep -E '\[comment\] \[1\]|comments/9\]' "$GH_FAKE/all"
 check 1 "nothing is ever reopened, deleted or unlabelled" \
   grep -i -E '\[(reopen|delete|--remove-label)\]' "$GH_FAKE/all"

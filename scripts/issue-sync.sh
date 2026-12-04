@@ -75,7 +75,7 @@ export LC_ALL=C
 
 MAX_ISSUES=1000
 # GitHub refuses gh pr list --json commits for 50 pull requests or more: gh asks for 100 commits
-# with 100 authors each, and GitHub counts the possible nodes first. The orchestrator ran it with
+# with 100 authors each, and GitHub counts the possible nodes first. The planning session ran it with
 # gh 2.106.0 on 4 December 2026: --limit 100 and 50 failed (1,000,000 and 505,050 nodes, over the
 # limit of 500,000), and 49 and 30 passed.
 MAX_PRS=30
@@ -265,9 +265,17 @@ awk -F '\t' 'FILENAME == ARGV[1] { split($0, w, " "); if (w[1] != "create") num[
 
 # Step 8 is decided here, also from what was read at the start, before anything is written.
 # "pr" lines say which pull request names which slice. "note" lines hold a pull request's note,
-# or the sentence that says it is not shown, and the last one counts. A link is not shown either.
-# Then for each slice whose issue exists: its text in the file s<number>, and a line "comment",
-# "edit" or "same", with the comment's number and how many other comments have the marker.
+# or the sentence that says it is not shown, and the last one counts.
+# Then for each slice whose issue exists, its text in the file s<number> and one line in the file
+# status, "what number path id others foreign". "what" is one of these:
+#   comment  no status comment is there, and one is made;
+#   edit     the status comment (its number is id) holds other text, and it is edited;
+#   same     the status comment already holds this text, and nothing is written;
+#   blocked  only another account's comments have the marker, and no status is written;
+#   skipped  the issue has 100 comments or more, and no status is written.
+# id is "-" when no comment is edited. others counts the job's own other comments with the
+# marker, and foreign counts those another account wrote. A slice with no status comment and
+# nothing to say gets no line.
 : > "$tmp/status"
 if [ -z "$no_status" ]; then
   while IFS= read -r row; do
@@ -319,7 +327,7 @@ if [ -z "$no_status" ]; then
     if [ "$count" = 0 ] && [ "$foreign" != 0 ]; then
       echo "blocked $num $f - 0 $foreign"
     elif [ "$count" = 0 ]; then
-      if [ -n "$hash" ] || [ "$k" != 0 ]; then echo "comment $num $f - 0 0"; else echo "none $num $f - 0 0"; fi
+      if [ -n "$hash" ] || [ "$k" != 0 ]; then echo "comment $num $f - 0 0"; fi
     elif [ "$(b64 "$(cat "$tmp/s$num")")" = "$had" ]; then
       echo "same $num $f - $((count - 1)) $foreign"
     else
@@ -402,7 +410,7 @@ while read -r what num f cid others foreign; do
   if [ "$others" != 0 ]; then
     printf '%-7s #%s  %s\n' marker "$num" "has $others other comment(s) with the marker. The job keeps the oldest up to date and deletes none."
   fi
-  case "$what" in same | none | blocked) continue ;; esac
+  case "$what" in same | blocked) continue ;; esac
   statuses=$((statuses + 1))
   if [ -n "$dry" ]; then
     :
