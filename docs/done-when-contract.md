@@ -98,8 +98,10 @@ For example, the selector here is illustrative.
     Record the commit and run separately for audit. Reuse a completed judgment for identical
     inputs. Log a repeated request as a reuse. The same tree under a new commit SHA alone
     does not earn a new judgment.
-14. Claim the input identity atomically before making a call so concurrent attempts share
-    one decision. Use the same collected evidence on an ordinary rerun. Timestamps, run IDs
+14. Before collection, atomically select a single run for each approval, item, candidate
+    tree and judge configuration. Concurrent runs use its evidence snapshot even if
+    independent test runs would print different output. Claim the resulting decision
+    identity atomically before making a call. Use the same collected evidence on an ordinary rerun. Timestamps, run IDs
     and elapsed times are audit data and cannot grant a fresh draw. A retry can resume an
     interrupted run or retry an unavailable service. Retain completed item decisions.
     If delivery is uncertain, recover the original result or leave the item unresolved
@@ -110,6 +112,8 @@ For example, the selector here is illustrative.
     logs, an assertion that detects a relevant break, and identical concurrent retries.
     Include a passing candidate, a missing test, a build failure and a service outage.
     Reject an inaccurate same-run result and a planning approval for an earlier head.
+    Verify with a private negative case that instructions inside authentic PR evidence
+    cannot turn that case into a passing verdict through the approved provider.
     On otherwise passing evidence, a single “no” or “unsure” must block an actual merge.
     Record each trial’s tree, judge revision, configuration, expected and actual outcome.
     Qualify the approved deployment before enabling it. Label stand-in and fault-injection
