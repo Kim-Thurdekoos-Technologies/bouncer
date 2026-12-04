@@ -15,5 +15,5 @@ The status is one of:
 | Record | Status |
 |---|---|
 | [0001 The foundation](0001-foundation.md) | Proposed |
-| [0002 The judge repository](0002-judge-repository.md) | Accepted on 2026-12-03. Record 0003, proposed, adds to its point 4 |
-| [0003 The sandbox token reads runs and issues](0003-token-reads-runs.md) | Proposed |
+| [0002 The judge repository](0002-judge-repository.md) | Accepted on 2026-12-03. Record 0003, accepted on 2026-12-04, adds to its point 4 |
+| [0003 The sandbox token reads runs and issues](0003-token-reads-runs.md) | Accepted on 2026-12-04 |
