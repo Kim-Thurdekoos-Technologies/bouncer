@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# Checks the form of the issue files in issues/. Each epic has a folder there, with epic.md and
+# its slices, named 01-<slug>.md, 02-<slug>.md and so on. README.md, and any path part that
+# starts with "_", is skipped. Any other name is a problem.
+#
+#   scripts/issue-check.sh [DIR]   check DIR, which defaults to issues/ at the top of the repository
+#
+# It reports every problem in one run, one line each, as "path:line: what is wrong" (a folder
+# has no line), then "issue-check: PASS  N files" or "issue-check: FAIL  N problems". A file it
+# cannot read is a problem. When DIR is not there it says so and passes. The result depends on
+# the files alone, in the C locale. It uses bash and POSIX awk, sed and grep, for bash 3.2 too.
+#
+# Exit code: 0 pass, 1 fail, 64 wrong usage.
+set -uo pipefail
+export LC_ALL=C
+
+MAX_TITLE=70
+MAX_SLICE_WORDS=150
+MAX_EPIC_WORDS=200
+MAX_SLICES=10
+MAX_EPICS=2
+SLICE_HEADINGS="Outcome|Done when|Not in this slice|Read first"
+EPIC_HEADINGS="Outcome|Decision|Done when|Not in this epic|Open questions for Mia"
+PARAGRAPHS="Outcome:30|Decision:40"
+SLICE_LISTS="Done when:1:5|Not in this slice:1:3|Read first:1:5"
+EPIC_LISTS="Done when:3:6|Not in this epic:1:5|Open questions for Mia:1:3"
+NAME='[a-z0-9][a-z0-9-]*'
+
+usage() {
+  echo "usage: scripts/issue-check.sh [DIR]   DIR defaults to issues/ at the top of the repository" >&2
+  exit 64
+}
+case "$#:${1:-}" in
+  0:) dir="$(cd "$(dirname "$0")/.." && pwd)/issues" ;;
+  1:-* | 1:) usage ;;
+  1:*) dir=${1%/} ;;
+  *) usage ;;
+esac
+[ -d "$dir" ] || { echo "no issues/ folder, nothing to check"; exit 0; }
+
+problems=0 files=0 epics=0 bad="" titles=""
+say() {
+  [ -n "$1" ] || return 0
+  printf '%s\n' "$1"
+  problems=$((problems + $(printf '%s\n' "$1" | wc -l)))
+}
+
+# The rules of one file, in awk. Every problem is printed as "file:line: what is wrong".
+# shellcheck disable=SC2016 # This is awk, and each $ in it is awk's.
+rules='
+function problem(l, s) { printf "%s:%d: %s\n", file, l, s }
+function end_item() {
+  if (cur == ticks && items > 0 && item !~ /`[^`]+`/)
+    problem(il, "a \"" cur "\" item names no test, command or check in backticks")
+}
+function close_section() {
+  if (cur in para) {
+    if (pars != 1) problem(hl, "\"" cur "\" has " pars " paragraphs, it must have 1")
+    if (words > para[cur]) problem(hl, "\"" cur "\" has " words " words, the limit is " para[cur])
+  } else if (cur in lo) {
+    end_item()
+    if (items < lo[cur] || items > hi[cur])
+      problem(hl, "\"" cur "\" has " items " items, it must have " lo[cur] " to " hi[cur])
+  }
+  pars = 0; words = 0; items = 0; blank = 1
+}
+BEGIN {
+  nh = split(heads, want, "|")
+  n = split(paras, a, "|"); for (i = 1; i <= n; i++) { split(a[i], b, ":"); para[b[1]] = b[2] }
+  n = split(lists, a, "|"); for (i = 1; i <= n; i++) { split(a[i], b, ":"); lo[b[1]] = b[2]; hi[b[1]] = b[3] }
+  p = 1; cur = ""
+}
+NR == 1 {
+  if ($0 !~ /^#( |$)/) { problem(1, "line 1 is not a title of the form \"# Title\""); next }
+  t = substr($0, 3); sub(/[ \t]+$/, "", t)
+  c = t; gsub(/[\200-\277]/, "", c)
+  if (t == "") problem(1, "the title is empty")
+  if (length(c) > maxtitle) problem(1, "the title has " length(c) " characters, the limit is " maxtitle)
+  if (t ~ /\.$/) problem(1, "the title ends with a full stop")
+  next
+}
+/^(```|~~~)/ { problem(NR, "a code fence is not allowed") }
+/^#+([ \t]|$)/ {
+  close_section(); hl = NR
+  if (p <= nh && $0 == "## " want[p]) { cur = want[p]; p++; next }
+  problem(NR, "the heading \"" $0 "\" is not allowed here, " \
+    (p <= nh ? "the next one must be \"## " want[p] "\"" : "the last one is \"## " want[nh] "\""))
+  cur = "?"; next
+}
+NF == 0 { blank = 1; next }
+{
+  total += NF
+  if (cur == "") { problem(NR, "text before the first heading"); cur = "?" }
+  else if (cur in para) {
+    if (blank) pars++
+    words += NF
+    if (cur == "Outcome" && /^[ \t]*([-*+]|[0-9]+[.)])[ \t]/) problem(NR, "\"Outcome\" holds a list item")
+  } else if (cur in lo) {
+    if (/^- /) { end_item(); items++; item = $0; il = NR }
+    else if (/^  / && items > 0) item = item " " $0
+    else problem(NR, "in \"" cur "\" a line must start with \"- \", or with two spaces to go on from the item")
+  }
+  blank = 0
+}
+END {
+  if (NR == 0) problem(1, "line 1 is not a title of the form \"# Title\"")
+  close_section()
+  for (; p <= nh; p++) problem(NR, "the heading \"## " want[p] "\" is missing")
+  if (total > maxwords) problem(1, "the file has " total " words, the limit is " maxwords)
+}'
+
+# check FILE KIND: the rules of an epic or a slice, for one file.
+check() {
+  local f=$1 out t
+  shift
+  files=$((files + 1))
+  if ! out=$(awk -v file="$f" -v maxtitle="$MAX_TITLE" -v paras="$PARAGRAPHS" "$@" \
+    "$rules" "$f" 2> /dev/null); then
+    say "$f:1: the file cannot be read"
+    return
+  fi
+  say "$out"
+  t=$(sed -n '1s/^# \(.*[^[:space:]]\)[[:space:]]*$/\1/p' "$f" | tr '[:upper:]' '[:lower:]')
+  [ -z "$t" ] || titles="$titles$t	$f
+"
+}
+epic() { check "$1" -v heads="$EPIC_HEADINGS" -v lists="$EPIC_LISTS" -v ticks= -v maxwords="$MAX_EPIC_WORDS"; }
+slice() {
+  check "$1" -v heads="$SLICE_HEADINGS" -v lists="$SLICE_LISTS" -v ticks="Done when" \
+    -v maxwords="$MAX_SLICE_WORDS"
+}
+
+while IFS= read -r path; do
+  rel=${path#"$dir"/}
+  top=${rel%%/*} name=${rel#*/}
+  case "|$bad|" in *"|$top|"*) continue ;; esac
+  if [ "$rel" = README.md ] && [ -f "$path" ]; then
+    continue
+  elif [ "$rel" = "$top" ] && [ -d "$path" ] && [[ $top =~ ^$NAME$ ]]; then
+    epics=$((epics + 1))
+    [ -f "$path/epic.md" ] || say "$path: the epic folder has no epic.md"
+    n=$(find "$path" -mindepth 1 -maxdepth 1 -type f -name '[0-9][0-9]-*.md' | wc -l | tr -d ' ')
+    [ "$n" -le "$MAX_SLICES" ] || say "$path: the epic folder holds $n slices, the limit is $MAX_SLICES"
+  elif [ "$rel" != "$top" ] && [ "$name" = epic.md ] && [ -f "$path" ]; then
+    epic "$path"
+  elif [ "$rel" != "$top" ] && [ -f "$path" ] && [[ $name =~ ^[0-9][0-9]-$NAME\.md$ ]]; then
+    slice "$path"
+  else
+    say "$path: the name is not expected here"
+    [ "$rel" != "$top" ] || bad="$bad|$top"
+  fi
+done < <(find "$dir" -mindepth 1 -maxdepth 2 -name '_*' -prune -o -print | sort)
+
+say "$(printf '%s' "$titles" | awk -F '\t' '$1 in seen { print $2 ":1: the title is used already in " seen[$1]; next }
+  { seen[$1] = $2 }')"
+[ "$epics" -le "$MAX_EPICS" ] || say "$dir: it holds $epics epic folders, the limit is $MAX_EPICS"
+
+if [ "$problems" = 0 ]; then
+  echo "issue-check: PASS  $files files"
+else
+  echo "issue-check: FAIL  $problems problems"
+  exit 1
+fi
