@@ -11,7 +11,8 @@
 # folder it cannot read, a symbolic link, and a control character in a file are problems. A
 # problem line never holds a control character. With no DIR and no issues/ folder it
 # says so and passes. A DIR that was named and is not a folder fails. The result depends on the
-# files alone, in the C locale. It needs only bash (3.2 will do) and POSIX awk, sed and grep.
+# files alone, in the C locale. It needs only bash (3.2 will do) and POSIX awk, sed, grep, tr
+# and wc.
 #
 # Exit code: 0 pass, 1 fail, 64 wrong usage.
 set -uo pipefail
@@ -81,10 +82,9 @@ BEGIN {
   p = 1; cur = ""
 }
 !ctl && /[\001-\010\013-\037\177]/ { ctl = 1; problem(NR, "a control character is not allowed") }
-{ bytes += length($0) + 1 }
 NR == 1 {
   if ($0 !~ /^#( |$)/) { problem(1, "line 1 is not a title of the form \"# Title\""); next }
-  t = substr($0, 3); sub(/[ \t]+$/, "", t)
+  t = $0; sub(/^#[ \t]*/, "", t); sub(/[ \t]+$/, "", t)
   c = t; gsub(/[\200-\277]/, "", c)
   if (t == "") problem(1, "the title is empty")
   if (length(c) > maxtitle) problem(1, "the title has " length(c) " characters, the limit is " maxtitle)
@@ -119,26 +119,28 @@ END {
   close_section()
   for (; p <= nh; p++) problem(NR ? NR : 1, "the heading \"## " want[p] "\" is missing")
   if (total > maxwords) problem(1, "the file has " total " words, the limit is " maxwords)
-  if (bytes > maxbytes) problem(1, "the file has " bytes " bytes, the limit is " maxbytes)
 }'
 
-# check FILE AWK-SETTINGS...: the rules of one file. epic FILE and slice FILE give the settings.
+# check FILE MAX_BYTES AWK-SETTINGS...: the rules of one file. epic FILE and slice FILE give the
+# settings. awk is given each NUL byte as \001, so that its rule for control characters sees it.
 check() {
-  local f=$1 out t
-  shift
+  local f=$1 max=$2 out t b
+  shift 2
   files=$((files + 1))
-  if ! out=$(awk -v file="$f" -v maxtitle="$MAX_TITLE" -v paras="$PARAGRAPHS" "$@" \
-    "$rules" "$f" 2> /dev/null); then
+  if ! out=$(tr '\000' '\001' < "$f" | awk -v file="$f" -v maxtitle="$MAX_TITLE" -v paras="$PARAGRAPHS" "$@" \
+    "$rules" 2> /dev/null) || ! b=$(wc -c < "$f" 2> /dev/null); then
     say "$f:1: the file cannot be read"
     return
   fi
   say "$out"
-  t=$(sed -n '1s/^# \(.*[^[:space:]]\)[[:space:]]*$/\1/p' "$f" | tr '[:upper:]' '[:lower:]')
+  b=$((b + 0))
+  [ "$b" -le "$max" ] || say "$f:1: the file has $b bytes, the limit is $max"
+  t=$(sed -n '1s/^#[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p' "$f" | tr '[:upper:]' '[:lower:]')
   [ -z "$t" ] || titles="$titles$t	$f
 "
 }
-epic() { check "$1" -v heads="$EPIC_HEADINGS" -v lists="$EPIC_LISTS" -v maxwords="$MAX_EPIC_WORDS" -v maxbytes="$MAX_EPIC_BYTES"; }
-slice() { check "$1" -v heads="$SLICE_HEADINGS" -v lists="$SLICE_LISTS" -v maxwords="$MAX_SLICE_WORDS" -v maxbytes="$MAX_SLICE_BYTES" \
+epic() { check "$1" "$MAX_EPIC_BYTES" -v heads="$EPIC_HEADINGS" -v lists="$EPIC_LISTS" -v maxwords="$MAX_EPIC_WORDS"; }
+slice() { check "$1" "$MAX_SLICE_BYTES" -v heads="$SLICE_HEADINGS" -v lists="$SLICE_LISTS" -v maxwords="$MAX_SLICE_WORDS" \
   -v ticks="Done when"; }
 
 list=$(find -H "$dir" -mindepth 1 -maxdepth 2 \( -name '_*' -o -name "$SKIPPED" -type f \) -prune -o -print) \

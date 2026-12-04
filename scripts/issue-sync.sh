@@ -12,10 +12,13 @@
 #      Any issue that ends with that line counts, whoever wrote it. Whether to check the writer
 #      is to be decided before a job runs this.
 #      A file with no issue by that line, for example a file that was renamed, takes the one
-#      open issue that has its title and belongs to no file, and updates it.
+#      open issue that has its title and whose last line names a file that is gone. It keeps
+#      the label no-file if it had it: a person removes that. A slice moved to another epic's
+#      folder keeps its parent.
 #   4. It refuses when two issues end with the line of one file, or when a file with no issue
-#      has the title of more than one open issue, or of one that belongs to another file. The
-#      limits of scripts/issue-check.sh bound what one run can create: 2 epics and 20 slices.
+#      has the title of any other open issue: more than one, one made by hand, or one that
+#      belongs to another file. The limits of scripts/issue-check.sh bound what one run can
+#      create: 2 epics and 20 slices.
 #   5. It creates each missing issue, the epic before its slices, and updates a title or a body
 #      that differs.
 #   6. It puts the label no-file on each open issue that belongs to no file and was not taken
@@ -107,19 +110,20 @@ while read -r f; do
   t64=$(b64 "$(cat "$tmp/$i.title")")
   row=$(awk -F '\t' -v p="$f" '$4 == p { print; exit }' "$tmp/issues")
   if [ -z "$row" ]; then
-    # The open issues with this title, each as "number free" or "number taken", where taken
-    # means that it belongs to a file. One that is free is this file's, renamed or cut by hand.
-    match=$(awk -F '\t' -v t="$t64" 'NR == FNR { file[$0] = 1; next }
-      $2 == "OPEN" && $5 == t { print $1, ($4 in file ? "taken" : "free") }' "$tmp/files" "$tmp/issues")
+    # The open issues with this title, each as "number taken" when it belongs to a file, "number
+    # gone" when its last line names a file that is gone, or "number hand" when it has no such
+    # line. One that is gone, alone, is this file's: the file was renamed.
+    match=$(awk -F '\t' -v t="$t64" 'NR == FNR { file[$0] = 1; next } $2 == "OPEN" && $5 == t {
+      print $1, ($4 in file ? "taken" : $4 ~ /^issues\// ? "gone" : "hand") }' "$tmp/files" "$tmp/issues")
     if [ -z "$match" ]; then
       creates=$((creates + 1))
       echo "create - $f $i"
-    elif [ "${match% free}" = "${match%%[!0-9]*}" ]; then
-      echo "${match% free}" >> "$tmp/taken"
-      echo "update ${match% free} $f $i"
+    elif [ "${match% gone}" = "${match%%[!0-9]*}" ]; then
+      echo "${match% gone}" >> "$tmp/taken"
+      echo "update ${match% gone} $f $i"
     else
-      die "$f has no issue, and it has the title of the open issues$(printf '%s\n' "$match" | awk '{ printf " #%s", $1 }')." \
-        "Rename one of the issues on GitHub. Nothing was written."
+      die "$f has no issue, and it has the title of the open issue$(printf '%s\n' "$match" | awk '{ printf " #%s", $1 }')." \
+        "Rename the issue on GitHub, or change the title in the file. Nothing was written."
     fi
   else
     IFS=$'\t' read -r num _ _ _ was_t was_b <<< "$row"

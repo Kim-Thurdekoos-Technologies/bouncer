@@ -13,7 +13,7 @@ the check, and she accepts them by merging.
 4. A job on GitHub files the issue from the file on `main`, or updates it.
 
 The files are the text. The issues on GitHub are the status: open, closed, and progress. Never
-edit the text of an issue on GitHub, unless the job asks you to rename one. The job overwrites
+edit the text of an issue on GitHub, unless the job asks you to rename it. The job overwrites
 its text from `main`. Change the file instead, in a pull request.
 
 **Not built yet.** The job on GitHub does not exist, so no issue is filed from these files yet.

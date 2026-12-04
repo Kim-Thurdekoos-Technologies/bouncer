@@ -94,6 +94,11 @@ says "epic.md:1: the title is used already in $d/parse/01-read.md"
 s : "Read the rules  "
 check 1 "two titles that differ only by spaces at the end fail" ic
 says "the title is used already in"
+s : "  $(printf '%70s' '' | tr ' ' a)"
+check 0 "a title of 70 characters after more than one space passes" ic
+s : " Read the rules"
+check 1 "two titles that differ only by spaces after the # fail" ic
+says "the title is used already in"
 
 echo "3 headings"
 s 'R=$(printf -- "- a\n\n## Notes")'
@@ -119,7 +124,7 @@ check 1 "a heading that comes twice fails" ic
 says '01-read.md:15: the heading "## Done when" is not allowed here'
 
 echo "4 code fences"
-for fence in '```' '~~~' '  ```'; do
+for fence in '```' '~~~' '  ```' "$(printf '\t%s' '```')"; do
   s "R=\$(printf -- '- a\n%s' '$fence')"
   check 1 "$fence fails" ic
   says "01-read.md:18: a code fence is not allowed"
@@ -210,6 +215,8 @@ fresh; grow "$f" 1501; grow "$d/parse/epic.md" 2001
 check 1 "a slice of 1501 bytes and an epic of 2001 bytes fail" ic
 says "01-read.md:1: the file has 1501 bytes, the limit is 1500"
 says "epic.md:1: the file has 2001 bytes, the limit is 2000"
+fresh; grow "$f" 1501; printf '%s' "$(cat "$f")" > "$tmp/x"; mv "$tmp/x" "$f"
+check 0 "a slice of 1500 bytes with no newline at the end passes" ic
 
 echo "control characters"
 for c in '\r 15' '\001 15' '\177 1'; do
@@ -219,6 +226,12 @@ for c in '\r 15' '\001 15' '\177 1'; do
   cp "$tmp/out" "$tmp/seen"
   check 1 "and no problem line holds it" grep -q "$(printf '%b' "${c% *}")" "$tmp/seen"
 done
+fresh; printf -- '- a\000b\n' >> "$f"
+check 1 "a NUL byte fails" ic
+says "01-read.md:18: a control character is not allowed"
+fresh; printf -- '- a\001\n- b\001\n' >> "$f"
+check 1 "control characters on two lines are one problem" ic
+says "issue-check: FAIL  1 problems"
 
 echo "10 epic folders"
 fresh; rm "$d/parse/epic.md"
@@ -252,6 +265,9 @@ check 1 "a misnamed folder that holds files is one problem" ic
 says "issue-check: FAIL  1 problems"
 fresh; echo x > "$d/.DS_Store"; echo x > "$d/parse/.DS_Store"
 check 0 "a .DS_Store file is skipped, at the top and in an epic folder" ic
+fresh; mkdir "$d/.DS_Store"
+check 1 "a folder named .DS_Store is not skipped" ic
+says "$d/.DS_Store: the name is not expected here"
 fresh; mkdir "$tmp/elsewhere"; ln -s "$tmp/elsewhere" "$d/linked"; ln -s 01-read.md "$d/parse/02-link.md"
 check 1 "a symbolic link to a folder or to a file fails" ic
 says "$d/linked: a symbolic link is not allowed here"
