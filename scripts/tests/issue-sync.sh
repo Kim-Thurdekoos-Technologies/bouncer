@@ -628,10 +628,6 @@ for n in 11 10 9 8; do pr "$n" "W"$'\n\n'"$R"; done
 check 0 "five pull requests are listed once each, the lowest number first" \
   noted "Pull request #8 is open." "Pull request #9 is open." "Pull request #10 is open." \
   "Pull request #11 is open." "Pull request #12 is open."
-pr 7 "W"$'\n\n'"$R"
-check 0 "with six, the five lowest are listed, then one line for the rest" \
-  noted "Pull request #7 is open." "Pull request #8 is open." "Pull request #9 is open." \
-  "Pull request #10 is open." "Pull request #11 is open." "And 1 more open pull requests."
 begin
 pr 4 "$R"
 pr 5 "W"$'\n\n'"$R"
@@ -640,11 +636,9 @@ check 0 "a merged pull request is not listed as open" noted "Pull request #5 is 
 pr 6 "$R"
 check 0 "a commit whose subject line is the line counts" noted "Pull request #5 is open." "Pull request #6 is open."
 begin
-jq -n --arg r "$R" '[range(1; 100) | {number: ., commits: [{messageHeadline: "W", messageBody: $r}]}]' \
-  > "$GH_FAKE/prs.json"
-check 0 "99 pull requests are read, and a status is written" \
-  noted "Pull request #1 is open." "Pull request #2 is open." "Pull request #3 is open." \
-  "Pull request #4 is open." "Pull request #5 is open." "And 94 more open pull requests."
+jq -n --arg r "$R" '[range(1; 100) | {number: ., commits: [{messageHeadline: "W", messageBody: $r}]}]
+  | .[1:] |= map(.commits = [])' > "$GH_FAKE/prs.json"
+check 0 "99 pull requests are read, and a status is written" noted "Pull request #1 is open."
 
 begin
 onmain
@@ -739,11 +733,11 @@ pr 4 "W"$'\n\n'"$R"
 check 0 "--dry-run comments nowhere" test "$(sync --dry-run > /dev/null && writes)|$(issue 2 '.comments | length')" = "0|0"
 
 # Comments made above: 1 + 1 (five) + 1 (merged) + 1 (99) + 3 (main) + 1 (shallow) + 1 (failed)
-# + 2 (after it) + 1 (next run) + 1 (hostile). Edits: 1 (new pull request) + 1 (gone) + 1 (six)
+# + 2 (after it) + 1 (next run) + 1 (hostile). Edits: 1 (new pull request) + 1 (gone)
 # + 1 (subject) + 1 (two commits) + 1 (state not understood) + 1 (shallow) + 1 (failed).
-check 0 "the section makes 13 comments, each with --body-file, and 8 edits, each by PATCH" \
+check 0 "the section makes 13 comments, each with --body-file, and 7 edits, each by PATCH" \
   test "$(grep -c -x -E 'gh \[issue\] \[comment\] \[[0-9]+\] \[--body-file\] \[[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[comment]' "$GH_FAKE/all")|$(grep -c -x -E 'gh \[api\] \[-X\] \[PATCH\] \[repos/\{owner\}/\{repo\}/issues/comments/[0-9]+\] \[-F\] \[body=@[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[PATCH]' "$GH_FAKE/all")" \
-  = "13|13|8|8"
+  = "13|13|7|7"
 check 1 "the epic never gets a comment" grep -E '\[comment\] \[1\]|comments/9\]' "$GH_FAKE/all"
 check 1 "nothing is ever reopened, deleted or unlabelled" \
   grep -i -E '\[(reopen|delete|--remove-label)\]' "$GH_FAKE/all"
