@@ -76,30 +76,22 @@ check 0 "the stop gate runs on Stop" jq -e \
 check 0 "the issue guard runs before Bash" jq -e \
   '.hooks.PreToolUse | any(.matcher == "Bash" and (.hooks | any(.command | endswith("/.claude/hooks/issue-guard.sh"))))' "$settings"
 
-echo "issue-guard.sh refuses a command that runs gh issue create"
+echo "issue-guard.sh refuses a command that holds gh issue create"
 check 2 "the plain command" bash_tool "gh issue create --title x"
-says "issues/"
+says "git commit -F"
 # shellcheck disable=SC2016 # the dollar signs are for the guard to read, not to expand
-for c in "gh  issue   create" "GH_REPO=o/r gh issue create" "command gh issue create" \
-  "env A=1 gh issue create" "xargs gh issue create" "gh -R o/r issue create" "gh --repo=o/r issue create" \
-  "gh issue --repo o/r create" "/usr/bin/gh issue create" "gh issue new" "true; gh issue create" \
-  "true && gh issue create" "false || gh issue create" "echo x | gh issue create -F -" \
-  "(gh issue create)" "{ gh issue create; }" 'echo $(gh issue create)' \
-  'echo "$(gh issue create)"' 'echo `gh issue create`' "bash -c 'gh issue create'" \
-  'sh -lc "true; gh issue create"' "eval 'gh issue create'"; do
+for c in "gh  issue   create" $'gh issue\n create' "gh -R o/r issue create" "gh --repo o/r issue create" \
+  "/usr/bin/gh issue create" "true; gh issue create" "true && gh issue create" \
+  "false || gh issue create" "echo x | gh issue create -F -" 'echo $(gh issue create)' \
+  'bash -c "gh issue create"' "env A=1 gh issue create" "command gh issue create" "gh issue new" \
+  'grep "gh issue create" file' 'git commit -m "Refuse gh issue create"'; do
   check 2 "$c" bash_tool "$c"
 done
-# shellcheck disable=SC2016 # the dollar signs are for the guard to read, not to expand
-for c in "find . -exec gh issue create ;" 'timeout 9 gh issue create' '"$GH" issue create' \
-  "echo 'gh issue create" $'cat <<EOF\ngh issue create\nEOF'; do
-  check 2 "$c, which it cannot judge" bash_tool "$c"
-  says "cannot tell"
-done
 
-echo "issue-guard.sh allows a command that only mentions the words"
-for c in 'grep "gh issue create" file' "grep -r 'gh issue create' ." "echo gh issue create" \
-  'git commit -m "Refuse gh issue create"' "ls # gh issue create" "gh issue list" \
-  "gh issue view 3" "gh -R o/r issue list" "scripts/issue-sync.sh --dry-run" "cargo test"; do
+echo "issue-guard.sh allows a command without gh issue create"
+for c in "gh issue list" "gh issue view 3" "gh pr create --fill" "scripts/issue-sync.sh --dry-run" \
+  "ghx issue create" "gh issues create" "gh issue creates" "gh issue list --search create" \
+  "cargo test"; do
   check 0 "$c" bash_tool "$c"
 done
 

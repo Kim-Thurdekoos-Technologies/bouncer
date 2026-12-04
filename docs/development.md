@@ -186,7 +186,7 @@ Three guards keep work in the worktrees:
 | Guard | What it refuses | What it cannot stop |
 |---|---|---|
 | `.claude/hooks/worktree-guard.sh` | An edit by Claude's Edit, Write or NotebookEdit tool outside the session's own worktree. | A file written by a shell command. A path spelled in another case, where the file system ignores case. |
-| `.claude/hooks/issue-guard.sh` | A command run by Claude's Bash tool that would run `gh issue create`. An issue is written as a file in `issues/` instead. | A script that calls `gh`, `gh api`, a `gh` alias, or a session started elsewhere. The lock is the sandbox token, which cannot write issues. |
+| `.claude/hooks/issue-guard.sh` | A command for Claude's Bash tool that holds `gh issue create` or `gh issue new`, even as words in text. An issue is written as a file in `issues/` instead. | A variable in place of `gh`, `gh api`, a `gh` alias, a script that calls `gh`, or a session started elsewhere. The lock is the sandbox token, which cannot write issues. |
 | `scripts/guard.sh commit` (pre-commit) | A commit on `main`, and in the sandbox any commit in the main checkout. | `git commit --no-verify`, a fast-forward `git merge`, `git branch -f`. |
 | `scripts/guard.sh push` (pre-push) | A push that changes `main` on the remote. | `git push --no-verify`. |
 
