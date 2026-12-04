@@ -108,9 +108,8 @@ Review rules, for any reviewer, human or AI:
   command or trace that proves it. A suspicion that cannot be shown is dropped.
 - Read the diff before the author's description, and check the description against the code.
 - No findings is not a pass. Unknown is not a pass.
-- The reviewer does not edit the change. The author does not review their own change in the
-  same session: the review runs in fresh subagents that are given the diff and the evidence
-  and nothing else.
+- The reviewer does not edit the change. The author does not review their own change in the same
+  session: the review runs in fresh subagents that are given only the diff and the evidence.
 
 ## Layout
 
@@ -135,8 +134,7 @@ dependency is declared once in the root `Cargo.toml` under `[workspace.dependenc
 
 ## Rules for code
 
-The lints in the root `Cargo.toml` enforce most of these. They are listed so that you know
-why a build fails.
+Lints in the root `Cargo.toml` enforce most of these. They are listed so you know why a build fails.
 
 - No `unsafe`. It is forbidden for the whole workspace.
 - No `unwrap`, `expect`, `panic!`, `todo!` or `unimplemented!` outside tests. A gate that
@@ -147,8 +145,7 @@ why a build fails.
   the locale or the current directory in `bouncer-core`.
 - Every public item has a doc comment that says what it is for.
 - An `#[allow(...)]` carries a `reason = "..."`.
-- A new dependency needs a reason in the pull request. `deny.toml` lists the licenses that
-  may come in.
+- A new dependency needs a reason in the pull request. `deny.toml` lists the allowed licenses.
 
 ## The checks are not yours to weaken
 
@@ -173,12 +170,12 @@ for the work on Bouncer.
   another agent's worktree. A hook refuses such an edit, and `scripts/guard.sh` refuses a
   commit in the main checkout and any push that changes `main`. The one exception is the
   running record, which the planning session keeps in the main checkout.
-- Work on a branch. Never commit to `main`, never force-push, never merge a pull request.
-  Merging is a person's decision, and Mia merges each pull request by hand. GitHub lets a
-  change into `main` only through a pull request whose commits are signed and whose check
-  `judge / verdict` passes, so sign every commit. GitHub asks for no approval. Every session uses Mia's
-  own GitHub credential, so GitHub cannot tell her from an agent. "Never merge" is therefore
-  an instruction and not a lock. Keep it.
+- Work on a branch. Never commit to `main`, never force-push, never merge a pull request. Merging is
+  a person's decision, and Mia merges each pull request by hand. GitHub lets a change into `main`
+  only through a pull request with signed commits and a passing check `judge / verdict`, so sign
+  every commit. GitHub asks for no approval. Every session uses Mia's own GitHub credential, so
+  GitHub cannot tell her from an agent. "Never merge" is therefore an instruction and not a lock.
+  Keep it.
 - The pre-push hook refuses a push when there are changes that are not committed, or when
   the checks do not pass on what is being pushed. Do not skip it with `--no-verify`.
 - Open every pull request with `just pr`. A fixed rule in `scripts/stack.sh` puts it on top of
@@ -187,7 +184,10 @@ for the work on Bouncer.
   it yet. Never choose the base by hand. `--onto <branch>` is only for when Mia says so.
 - An issue on GitHub is made from a file in `issues/`, written in a pull request. Never create or
   edit an issue by hand or with `gh`. Start work only on a slice whose file is on `main`: Mia's
-  merge is the word. Say where the work stands in the pull request, not in issue comments.
+  merge is the word. Say where the work stands in the pull request, not in issue comments. The
+  commit that finishes a slice has the line `Closes-slice: issues/<epic>/<NN>-<slug>.md`, in that
+  exact form. When that commit is on `main`, the issue job closes the slice's issue. Its status
+  comment names the open pull requests that carry the line. See `issues/README.md`.
 - A commit message says what changed and why, in plain sentences.
 - Decisions that are hard to undo get a short record in `docs/adr/`. A record written by an
   agent is marked "Proposed" until Mia accepts it.
