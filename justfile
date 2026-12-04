@@ -59,6 +59,10 @@ pr *args:
 stack:
     scripts/stack.sh list
 
+# Check the form of the issue files in issues/, or in the folder given.
+issue-check *args:
+    scripts/issue-check.sh {{args}}
+
 # Collect the evidence for a merge review. The base defaults to where the branch left main.
 review-evidence base="":
     scripts/review-evidence.sh {{base}}
