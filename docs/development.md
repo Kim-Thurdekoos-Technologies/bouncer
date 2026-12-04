@@ -37,6 +37,46 @@ No step may depend on the date or the network. That is why the check for known s
 problems (`cargo deny check advisories`) is not in the list: its answer can change while the
 code stays the same. It runs on a timer on GitHub, and `just advisories` runs it by hand.
 
+## The tools
+
+`just setup` runs `scripts/setup.sh`. It installs the tools in the table and sets the git
+hooks. A tool that is present is not installed a second time, so it is safe to run again.
+
+| Tool | What it is for | Where it comes from |
+|---|---|---|
+| `cargo-nextest` | Runs the tests. | The crate `cargo-nextest` |
+| `cargo-deny` | Holds the dependencies to the rules in `deny.toml`. | The crate `cargo-deny` |
+| `cargo-mutants` | Breaks changed lines on purpose, for the merge review. | The crate `cargo-mutants` |
+| `cargo-insta` | Tests against a saved known-good output. | The crate `cargo-insta` |
+| `cargo-llvm-cov` | Coverage: which lines the tests run. | The crate `cargo-llvm-cov` |
+| `typos` | Checks the spelling. | The crate `typos-cli` |
+| `just` | Runs the commands in the `justfile`. | The crate `just` |
+| `bacon` | Runs a `cargo` command again after each change. | The crate `bacon` |
+| `gitleaks` | Scans for secrets. | The package `gitleaks`, through `apt-get` |
+| `shellcheck` | Checks shell scripts. | The package `shellcheck`, through `apt-get` |
+| `actionlint` | Checks GitHub workflow files. | Release 1.7.12 on GitHub, as a download |
+
+The script installs a crate with `cargo binstall` when that is present, and with
+`cargo install --locked` when it is not.
+
+The last three tools are not crates. On Debian and Ubuntu the script installs `gitleaks` and
+`shellcheck` with `sudo apt-get`, at the version the system offers. `actionlint` is not a
+package there. The script downloads release 1.7.12 for arm64 or x86-64 and puts it in
+`/usr/local/bin` only when the SHA-256 of the file is the one written in the script. The two
+sums come from the file `actionlint_1.7.12_checksums.txt` in that release. On macOS the script
+installs none of the three. It prints the `brew install` command for the ones that are missing
+and goes on.
+
+`cargo-insta`, `cargo-llvm-cov`, `gitleaks`, `shellcheck` and `actionlint` are installed, and
+nothing runs them yet. None of them is a step in `scripts/ci.sh`.
+
+`proptest` and `insta` are crates that tests use. They are not tools, and they are not
+dependencies yet, because no code uses them. Each is added with the first test that needs it,
+with its reason in that pull request.
+
+At the end the script prints a warning when `commit.gpgsign` is not `true` in git, because
+`main` refuses a commit that is not signed. The script changes no signing setting.
+
 ## Results are filed under the tree hash
 
 `scripts/tree-hash.sh` prints the git tree hash of the working directory as it is: committed
