@@ -80,7 +80,8 @@ echo "issue-guard.sh refuses a command that holds gh issue create"
 check 2 "the plain command" bash_tool "gh issue create --title x"
 says "git commit -F"
 # shellcheck disable=SC2016 # the dollar signs are for the guard to read, not to expand
-for c in "gh  issue   create" $'gh issue\n create' "gh -R o/r issue create" "gh --repo o/r issue create" \
+for c in "gh  issue   create" $'gh issue\n create' $'g\\\nh issue create' $'gh iss\\\nue create' \
+  $'gh issue \\\ncreate' "gh -R o/r issue create" "gh --repo o/r issue create" \
   "/usr/bin/gh issue create" "true; gh issue create" "true && gh issue create" \
   "false || gh issue create" "echo x | gh issue create -F -" 'echo $(gh issue create)' \
   'bash -c "gh issue create"' "env A=1 gh issue create" "command gh issue create" "gh issue new" \
@@ -97,7 +98,8 @@ done
 echo "issue-guard.sh allows a command without gh issue create"
 for c in "gh issue list" "gh issue view 3" "gh pr create --fill" "just issue-check" \
   "ghx issue create" "gh issues create" "gh issue creates" "gh issue list --search create" \
-  "gh issue new-thing" "gh issue create2" \
+  "gh issue new-thing" "gh issue create2" "gh issue create_x" "sigh issue create" \
+  "echo high issue create" \
   "cargo test"; do
   check 0 "$c" bash_tool "$c"
 done

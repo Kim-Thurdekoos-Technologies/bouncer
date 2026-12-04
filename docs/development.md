@@ -189,12 +189,13 @@ Three guards keep work in the worktrees:
 | `scripts/guard.sh commit` (pre-commit) | A commit on `main`, and in the sandbox any commit in the main checkout. | `git commit --no-verify`, a fast-forward `git merge`, `git branch -f`. |
 | `scripts/guard.sh push` (pre-push) | A push that changes `main` on the remote. | `git push --no-verify`. |
 
+Only branch rules on GitHub cannot be skipped from this machine. They are set. The section
+"GitHub" below says what they hold and what they do not.
+
+One more guard is not about worktrees: it keeps agents from filing issues by hand.
 `.claude/hooks/issue-guard.sh` refuses a command for Claude's Bash tool that holds `gh issue
 create` or `gh issue new`, even as words in text. It cannot stop a variable in place of `gh`,
 `gh api`, a `gh` alias, a script that calls `gh`, or a session started elsewhere.
-
-Only branch rules on GitHub cannot be skipped from this machine. They are set. The section
-"GitHub" below says what they hold and what they do not.
 
 A session that was started in the main checkout has no worktree. The edit guard lets it
 write only to `.bouncer-dev/` there, until its current folder is inside a worktree. The stop

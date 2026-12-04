@@ -33,7 +33,9 @@ printf '%s' "$input" | jq -e 'type == "object"' > /dev/null 2>&1 \
   || deny "the hook input is not JSON."
 cmd=$(printf '%s' "$input" | jq -er '.tool_input.command | strings') \
   || deny "the hook input names no command."
-# \047 \042 \140 \134 are ' " ` and backslash.
+# Bash deletes a backslash and the newline after it, so they go first. Then \047 \042 \140
+# \134 are ' " ` and backslash.
+cmd=${cmd//$'\\\n'/}
 text=$(printf '%s' "$cmd" | tr -d '\047\042\140\134' | tr -s '[:space:]' ' ')
 case "$text" in
   *issue*) ;;
