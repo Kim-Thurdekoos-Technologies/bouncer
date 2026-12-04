@@ -437,6 +437,9 @@ check 0 "a line in the middle of a message, named by two commits, passes" sync
 says "close   #2  issues/parse/01-read.md  (commit $(git rev-parse --short=12 HEAD))"
 check 0 "  and closes once" test "$(closed)" = "2 "
 start
+printf 'Closes-slice: issues/parse/01-read.md\n' | say
+check 0 "a message whose only line, the subject, is the line closes the slice" test "$(ran)" = "2 "
+start
 printf 'Both\n\nCloses-slice: issues/parse/01-read.md\nCloses-slice: issues/parse/02-write.md\n' | say
 check 0 "one message that names two slices closes both" sync
 check 0 "  each once" test "$(closed)" = "2 3 "
@@ -472,6 +475,29 @@ git checkout -q -b side2
 printf 'Side\n\nCloses-slice: issues/parse/01-read.md\n' | put
 check 0 "a run on that branch, with origin/main behind it, closes nothing" test "$(ran)" = ""
 git checkout -q main
+# A pull request is merged with a merge commit whose own message does not hold the line.
+start
+git checkout -q -b pr1
+printf 'Read\n\nCloses-slice: issues/parse/01-read.md\n' | put
+branch=$(git rev-parse --short=12 HEAD)
+git checkout -q main
+git merge -q --no-ff -m "Merge pull request #1 from x/pr1" pr1
+git update-ref refs/remotes/origin/main HEAD
+check 0 "a branch commit merged into main with a merge commit closes the slice" sync
+says "close   #2  issues/parse/01-read.md  (commit $branch)"
+check 0 "  once" test "$(closed)" = "2 "
+# A stack, as just pr makes it: B is cut from A, B is merged into A, then A into main.
+start
+git checkout -q -b stack-a
+printf 'A\n\nWords.\n' | put
+git checkout -q -b stack-b
+printf 'B\n\nCloses-slice: issues/parse/01-read.md\n' | put
+git checkout -q stack-a
+git merge -q --no-ff -m "Merge pull request #3 from x/stack-b" stack-b
+git checkout -q main
+git merge -q --no-ff -m "Merge pull request #2 from x/stack-a" stack-a
+git update-ref refs/remotes/origin/main HEAD
+check 0 "a stack of two branches merged into main closes the slice" test "$(ran)" = "2 "
 for type in fixed extended; do
   start
   printf 'Read\n\nCloses-slice: issues/parse/01-read.md\n' | say
@@ -542,10 +568,10 @@ check 0 "the full clone of the same commits closes the slice" \
   env GIT_CEILING_DIRECTORIES="$tmp" "$tmp/deep/scripts/issue-sync.sh"
 check 0 "  once" test "$(closed)" = "2 "
 
-# The close calls above: 1 + 1 + 2 + 1 (all the lines) + 2 (grep.patternType) + 1 (the next run) + 1 (the call that failed) + 1 (the full
+# The close calls above: 1 + 1 + 1 (the subject) + 2 + 1 (all the lines) + 2 (merges) + 2 (grep.patternType) + 1 (the next run) + 1 (the call that failed) + 1 (the full
 # clone). Each has exactly this form.
-check 0 "the section calls close 10 times, each with --reason completed and nothing else" \
-  test "$(grep -c -x -E 'gh \[issue\] \[close\] \[[0-9]+\] \[--reason\] \[completed\]' "$GH_FAKE/all")|$(grep -c -F '[close]' "$GH_FAKE/all")" = "10|10"
+check 0 "the section calls close 13 times, each with --reason completed and nothing else" \
+  test "$(grep -c -x -E 'gh \[issue\] \[close\] \[[0-9]+\] \[--reason\] \[completed\]' "$GH_FAKE/all")|$(grep -c -F '[close]' "$GH_FAKE/all")" = "13|13"
 echo "the status comment"
 check 0 "the sections above make and edit no comment" test "$(grep -c -E '\[comment\]|\[PATCH\]' "$GH_FAKE/all")" = 0
 # The status comment, written out here by hand. want LINE...: its text with these list lines.
