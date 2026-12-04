@@ -63,6 +63,11 @@ case "$what" in
   "pr list")
     [ -e "$GH_FAKE/prs.json" ] || exit 1
     only number commits
+    # Like GitHub, it refuses commits for 50 pull requests or more (see MAX_PRS in the script).
+    if [[ ",$json," == *,commits,* ]] && [ "$limit" -ge 50 ]; then
+      echo "GraphQL: This query requests up to 505,050 possible nodes which exceeds the maximum limit of 500,000." >&2
+      exit 1
+    fi
     # Like the real gh, it lists the open ones unless --state says another. A stored one is open
     # unless it has a state.
     jq --argjson n "$limit" --arg fields "$json" --arg s "${state:-open}" '[.[] | select($s == "all"
@@ -71,7 +76,9 @@ case "$what" in
     ;;
   "issue comment")
     id=$(($(cat "$GH_FAKE/id" 2> /dev/null || echo 100) + 1)) && echo "$id" > "$GH_FAKE/id"
-    field ".comments = ((.comments // []) + [{body: \$v, url: \"https://example.invalid/issues/\(.number)#issuecomment-$id\", viewerDidAuthor: true}])" "$body"
+    # When the file foreign exists, a comment it makes comes back as another account's.
+    mine=true && [ ! -e "$GH_FAKE/foreign" ] || mine=false
+    field ".comments = ((.comments // []) + [{body: \$v, url: \"https://example.invalid/issues/\(.number)#issuecomment-$id\", viewerDidAuthor: $mine}])" "$body"
     ;;
   "api -X")
     id=${path##*/} && grep -qF "#issuecomment-$id\"" "$j" || exit 1
@@ -655,11 +662,22 @@ check 0 "a merged pull request is not listed as open" noted "Pull request #5 is 
 pr 6 "$R"
 check 0 "a commit whose subject line is the line counts" noted "Pull request #5 is open." "Pull request #6 is open."
 begin
-jq -n --arg r "$R" '[range(1; 100) | {number: ., commits: [{messageHeadline: "W", messageBody: $r}]}]' \
-  > "$GH_FAKE/prs.json"
-check 0 "99 pull requests are read, and a status is written" \
-  noted "Pull request #1 is open." "Pull request #2 is open." "Pull request #3 is open." \
-  "Pull request #4 is open." "Pull request #5 is open." "And 94 more open pull requests."
+jq -n --arg r "$R" '[range(1; 30) | {number: ., commits: [{messageHeadline: "W", messageBody: $r}]}]
+  | .[1:] |= map(.commits = [])' > "$GH_FAKE/prs.json"
+check 0 "29 pull requests are read, and a status is written" noted "Pull request #1 is open."
+begin
+pr 4 "W"$'\n\n'"$R"
+jq --arg m "$M" 'map(if .number == 2 then .comments = [{body: "A person wrote this.", url: "https://example.invalid/issues/2#issuecomment-5"},
+  {body: ($m + "\nold"), url: "https://example.invalid/issues/2#issuecomment-7", viewerDidAuthor: true}] else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "a person's comment before the status comment is never edited" \
+  test "$(sync > /dev/null && grep -o 'issues/comments/[0-9]*' "$GH_FAKE/log")|$(text 2)" = "issues/comments/7|A person wrote this."
+begin
+pr 4 "W"$'\n\n'"$R"
+jq 'map(if .number == 2 then .comments = [{body: "A person wrote this.", url: "https://example.invalid/issues/2#issuecomment-5"}] else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "with only a person's comment there, a new status comment is made" \
+  test "$(sync > /dev/null && writes)|$(issue 2 '.comments[1].body')" = "1|$(want 'Pull request #4 is open.')"
 
 begin
 onmain
@@ -700,14 +718,15 @@ echo '[]' > "$GH_FAKE/prs.json"
 check 0 "with no pull request and a status comment there, it says only that the commits were not read" \
   test "$(shallow && text 2)|$(issue 2 '.comments | length')" = "$(want "$nr")|1"
 
-for prs in fail full bad; do
+for prs in fail full bad empty; do
   begin
   printf 'Read\n\n%s\n' "$R" | say
   case "$prs" in
     fail) rm "$GH_FAKE/prs.json" && why="the call gh pr list failed" ;;
-    full) jq -n '[range(1; 101) | {number: ., commits: []}]' > "$GH_FAKE/prs.json" \
-      && why="100 pull requests came back, the limit, so some may be missing" ;;
+    full) jq -n '[range(1; 31) | {number: ., commits: []}]' > "$GH_FAKE/prs.json" \
+      && why="30 pull requests came back, the limit, so some may be missing" ;;
     bad) echo 'not json' > "$GH_FAKE/prs.json" && why="jq could not read the list that gh pr list gave" ;;
+    empty) : > "$GH_FAKE/prs.json" && why="gh pr list printed no list" ;;
   esac
   check 0 "when the pull requests cannot be read ($prs), the run passes" sync
   says "statuses not written: $why."
@@ -741,16 +760,30 @@ begin
 pr 4 "W"$'\n\n'"$R"
 jq --arg m "$M" 'map(if .number == 2 then .comments = [{body: ($m + "\nold"), url: "https://example.invalid/issues/2#issuecomment-6"}] else . end)' \
   "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+F='1 comment(s) with the marker that this account did not write. The job leaves them.'
 check 0 "a marker comment that another account wrote passes" sync
-says "foreign #2  1 comment(s) with the marker that this account did not write. The job leaves them."
-check 0 "  and is not edited: the job makes its own comment" \
-  test "$(grep -c -F '[PATCH]' "$GH_FAKE/log")|$(issue 2 '.comments[0].body')|$(issue 2 '.comments[1].body')" \
-  = "0|$M"$'\nold|'"$(want 'Pull request #4 is open.')"
-: > "$GH_FAKE/log"
-jq --arg m "$M" 'map(if .number == 2 then .comments += [{body: ($m + "\nx"), url: "https://example.invalid/issues/2#issuecomment-99"}] else . end)' \
+says "foreign #2  $F It writes no status for this issue until a person removes them."
+check 0 "  and the job neither edits it nor makes its own" test "$(writes)" = 0
+jq --arg m "$M" 'map(if .number == 2 then .comments = [{body: ($m + "\nold"), viewerDidAuthor: true,
+  url: "https://example.invalid/issues/2#issuecomment-7"}] + .comments else . end)' \
   "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
-check 0 "a marker comment that another account wrote after the job's own changes nothing" \
-  test "$(sync > /dev/null && writes)" = 0
+: > "$GH_FAKE/log"
+check 0 "next to the job's own out-of-date comment, it passes" sync
+says "foreign #2  $F"
+check 0 "  edits only the job's own, and does not say it writes no status" \
+  test "$(grep -o 'issues/comments/[0-9]*' "$GH_FAKE/log")|$(grep -c 'until a person' "$tmp/out")" = "issues/comments/7|0"
+: > "$GH_FAKE/log"
+check 0 "next to the job's own comment that is the same, it passes" sync
+says "foreign #2  $F"
+check 0 "  and writes nothing, and does not say it writes no status" test "$(writes)|$(grep -c 'until a person' "$tmp/out")" = "0|0"
+begin
+pr 4 "W"$'\n\n'"$R"
+touch "$GH_FAKE/foreign"
+sync > /dev/null
+check 0 "when the job's own comments come back as another account's, a second run passes" sync
+says "foreign #2  $F It writes no status for this issue until a person removes them."
+check 0 "  and the two runs make one comment in total" test "$(grep -c -F '[comment]' "$GH_FAKE/log")" = 1
+rm "$GH_FAKE/foreign"
 for n in 99 100; do
   begin
   jq -n --arg r "$R" --argjson n "$n" '[{number: 4, commits: [range(0; $n) | {messageHeadline: "W", messageBody: $r}]}]' \
@@ -812,14 +845,14 @@ begin
 pr 4 "W"$'\n\n'"$R"
 check 0 "--dry-run comments nowhere" test "$(sync --dry-run > /dev/null && writes)|$(issue 2 '.comments | length')" = "0|0"
 
-# Comments made above: 1 + 15 (notes) + 1 (newest) + 1 (five) + 1 (merged) + 1 (99) + 3 (main) + 1 (shallow) + 1 (failed)
-# + 2 (after it) + 1 (next run) + 1 (hostile) + 1 (foreign) + 1 (99 commits) + 2 (99 comments)
-# + 1 (100 comments). Edits: 1 (new pull request) + 1 (gone) + 1 (six)
-# + 1 (subject) + 1 (two commits) + 1 (state not understood) + 1 (shallow) + 2 (oldest)
-# + 1 (failed).
-check 0 "the section makes 34 comments, each with --body-file, and 10 edits, each by PATCH" \
+# Comments made above: 1 + 15 (notes) + 1 (newest) + 1 (five) + 1 (merged) + 1 (29) + 1 (person's only) + 3 (main)
+# + 1 (shallow) + 1 (failed) + 2 (after it) + 1 (next run) + 1 (hostile) + 1 (foreign twice)
+# + 1 (99 commits) + 2 (99 comments) + 1 (100 comments). Edits: 1 (new pull request) + 1 (gone)
+# + 1 (six) + 1 (subject) + 1 (person's first) + 1 (two commits) + 1 (state not understood)
+# + 1 (shallow) + 1 (foreign) + 2 (oldest) + 1 (failed).
+check 0 "the section makes 35 comments, each with --body-file, and 12 edits, each by PATCH" \
   test "$(grep -c -x -E 'gh \[issue\] \[comment\] \[[0-9]+\] \[--body-file\] \[[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[comment]' "$GH_FAKE/all")|$(grep -c -x -E 'gh \[api\] \[-X\] \[PATCH\] \[repos/\{owner\}/\{repo\}/issues/comments/[0-9]+\] \[-F\] \[body=@[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[PATCH]' "$GH_FAKE/all")" \
-  = "34|34|10|10"
+  = "35|35|12|12"
 check 1 "the epic never gets a comment" grep -E '\[comment\] \[1\]|comments/9\]' "$GH_FAKE/all"
 check 1 "nothing is ever reopened, deleted or unlabelled" \
   grep -i -E '\[(reopen|delete|--remove-label)\]' "$GH_FAKE/all"
