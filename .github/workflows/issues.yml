@@ -20,7 +20,7 @@ name: issues
 #   origin/main, and a shallow copy does not hold them. With "ref: main" the scripts and the
 #   issue files a run uses are main's, whatever started the run. This does not cover a pull
 #   request that changes this file itself, because GitHub runs that pull request's copy of the
-#   file. A pull request from a fork gets a read-only token.
+#   file. The job is skipped for a pull request from a fork, as said at the job below.
 # The job's own writes to issues start no run. GitHub starts no workflow for an event that
 # a job makes with its own GITHUB_TOKEN.
 on:
@@ -44,25 +44,32 @@ permissions:
 
 # One run that writes at a time, and a run that has started is never cut off half way. GitHub
 # keeps one waiting run in a group and cancels an older waiting one. Each run is a full run, so
-# the newest one does the work of the one it replaced. A run that writes nothing (the job is
-# skipped, or it is a dry run) gets a group of its own, so that it never replaces one that
-# writes. Keep this test the same as the job's "if" below.
+# the newest one does the work of the one it replaced. A run that writes nothing gets a group of
+# its own, so that it never replaces one that writes. A run writes nothing when its job is
+# skipped, or when it is a dry run. The first three tests below are the job's "if" turned
+# around, and must stay so. The last one is the dry run.
 concurrency:
   group: >-
-    ${{ ((github.event_name == 'workflow_dispatch'
-          && (github.ref != 'refs/heads/main' || inputs.dry_run))
-        || github.actor == 'dependabot[bot]')
+    ${{ ((github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
+        || github.actor == 'dependabot[bot]'
+        || (github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name != github.repository)
+        || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
       && format('issues-no-write-{0}', github.run_id) || 'issues' }}
   cancel-in-progress: false
 
 jobs:
   file:
-    # A run started by hand on a branch other than main does nothing.
-    # A pull request from Dependabot starts no job: GitHub gives such a run a read-only token,
-    # so every write would fail.
+    # The job is skipped in three cases, because each would fail or do the wrong thing:
+    # - A run started by hand on a branch other than main.
+    # - A run that Dependabot started. GitHub gives it a read-only token, so every write fails.
+    # - A pull request from a fork. GitHub gives it a read-only token too. A pull request whose
+    #   head repository was deleted counts as one from a fork.
     if: >-
       (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
       && github.actor != 'dependabot[bot]'
+      && (github.event_name != 'pull_request'
+        || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     env:
