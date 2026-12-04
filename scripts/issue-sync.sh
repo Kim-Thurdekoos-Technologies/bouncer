@@ -43,7 +43,7 @@
 #      The commit line ends by saying the issue is closed, or why step 7 kept it open. It never
 #      says who closed it. It makes the comment, edits it in place when its text differs, and
 #      leaves it when it is the same. Any comment that starts with MARK counts, whoever wrote it.
-#      Whether to check the writer is not decided. With more than one, it uses the oldest.
+#      Whether to check the writer is not decided.
 #      A known limit: gh reads only the first 100 comments of an issue, so a status comment
 #      after those is not seen, and a second one is made. Epics, and issues this run created, get
 #      none. When the open pull requests cannot be read, it writes no status and says so.
@@ -69,7 +69,11 @@ set -euo pipefail
 export LC_ALL=C
 
 MAX_ISSUES=1000
-MAX_PRS=100
+# GitHub refuses gh pr list --json commits for 50 pull requests or more: gh asks for 100 commits
+# with 100 authors each, and GitHub counts the possible nodes first. The orchestrator ran it with
+# gh 2.106.0 on 4 December 2026: --limit 100 and 50 failed (1,000,000 and 505,050 nodes, over the
+# limit of 500,000), and 49 and 30 passed.
+MAX_PRS=30
 LABEL=no-file
 # Step 7 reads the commits this ref reaches, so a run on a branch closes nothing for its work.
 MAIN_REF=refs/remotes/origin/main
