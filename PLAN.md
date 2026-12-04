@@ -32,7 +32,7 @@ folder mounted read-only, or on Mia's Mac.
 | Stage | What it does | State |
 |---|---|---|
 | 0. Mia's decisions | The brainstorm, then sheets of questions, each with a recommendation and a default. | Started. |
-| 1. A home with a lock | The first commit, a private repository, and rules on GitHub that the agent cannot change. | Waiting on sheet 1. |
+| 1. A home with a lock | A private repository, and rules on GitHub for `main`. | Done, in the form Mia chose. See below. |
 | 2. The foundation | Secrets, dev ops, receipts, and the separation that stops an agent from passing itself. | A review is in flight. |
 | 3. The agent's kit | The record, a small plugin, and the Rust tools. | The record is started. |
 | 4. The description and the design | What Stage Manager does, Mia's keep, fix or drop on each item, then the modules. | Proposal. A first draft of the description is in flight. |
@@ -61,16 +61,23 @@ only through a pull request, and its commits are signed. This session read that 
    empty commit on `main`.
 2. Put the files of this folder on a branch, in signed commits, and open pull request number 1.
    `ci-ok` runs on GitHub's own machines for the first time. Mia merges it.
-3. Give the builder a GitHub account of its own, with a credential that can write code and open
-   pull requests and nothing else. GitHub does not let the author of a pull request approve it,
-   so an agent that pushes as Mia would leave nobody to approve.
-4. Add a rule set for this repository: `ci-ok` must pass, Mia approves, she is the code owner
-   of every path, a push after her approval needs a new approval, and nobody can bypass it.
-5. Open one small pull request with the builder's credential to prove the lock.
+3. Add a rule set for this repository: a pull request, and `ci-ok` passing on an up-to-date
+   branch. Nobody can bypass it.
+4. Show by trying that a pull request with a failing check cannot merge.
 
-**Done when:** a pull request with a failing check cannot be merged by the agent's credential,
-and a pull request that changes a workflow file cannot be merged without Mia. Both are shown by
-trying, and the output is in `LOG.md`.
+**Changed on 3 December 2026 (Pacific), on Mia's word.** The plan first gave the builder an
+account of its own and asked for Mia's approval on every pull request. She no longer has the
+login of the old second account, and chose to have every session use her credential, with no
+required approval, as the organisation has always worked. She merges by hand. `HANDOFF.md` has
+her words.
+
+**Done when:** a pull request with a failing check cannot be merged. This was shown with pull
+request 4 on 4 December 2026 (UTC): GitHub reported the merge as blocked.
+
+**What this stage does not give:** GitHub cannot tell Mia from an agent that uses her
+credential. Such an agent could merge a pull request whose check passes, and could change the
+check. Stage 2 is meant to close both, with the judge repository and the key that needs her
+touch.
 
 ## Stage 2: the foundation
 
@@ -106,8 +113,11 @@ plan takes these from it, each on Mia's word. Sheet 2 in `HANDOFF.md` asks her.
 
 ## Stage 3: the agent's kit
 
-- **The record:** `PLAN.md`, `HANDOFF.md` and `LOG.md`. `AGENTS.md` names them. That change to
-  `AGENTS.md` goes in a pull request of its own.
+- **The record:** `PLAN.md`, `HANDOFF.md` and `LOG.md`. `PLAN.md` is in the repository, so a
+  change to the plan goes through a pull request. `HANDOFF.md` and `LOG.md` are kept in the
+  main checkout on Mia's Mac and are not in the repository, on her word of 3 December 2026, so
+  that an entry needs no pull request. They exist only there. `AGENTS.md` should name all
+  three, and that change to `AGENTS.md` goes in a pull request of its own.
 - **A small plugin** in the builders' sandbox, with the hooks and the red-green skill only. The
   hooks are reminders. They are not locks.
 - **The Rust tools:** `cargo-mutants`, `proptest`, `cargo-insta`, `cargo-llvm-cov`, `gitleaks`,
@@ -141,4 +151,4 @@ These are a proposal. They get their own detail when Mia accepts them.
   so it does not build the engine.
 - **The Bouncer session** (in the sandbox) built the ground in this folder. Changes inside the
   repository are its work, through pull requests.
-- **Mia** decides, approves each merge, and holds the keys.
+- **Mia** decides, merges each pull request by hand, and holds the keys.
