@@ -31,11 +31,11 @@ folder mounted read-only, or on Mia's Mac.
 
 | Stage | What it does | State |
 |---|---|---|
-| 0. Mia's decisions | The brainstorm, then sheets of questions, each with a recommendation and a default. | Started. |
+| 0. Mia's decisions | The brainstorm, then sheets of questions, each with a recommendation and a default. | Done for stages 1 to 3. |
 | 1. A home with a lock | A private repository, and rules on GitHub for `main`. | Done, in the form Mia chose. See below. |
-| 2. The foundation | Secrets, dev ops, receipts, and the separation that stops an agent from passing itself. | A review is in flight. |
-| 3. The agent's kit | The record, a small plugin, and the Rust tools. | The record is started. |
-| 4. The description and the design | What Stage Manager does, Mia's keep, fix or drop on each item, then the modules. | Proposal. A first draft of the description is in flight. |
+| 2. The foundation | Secrets, dev ops, and the separation that stops an agent from passing itself. | Closed on Mia's word. See below. |
+| 3. The agent's kit | The record, the Rust tools, and the scripts a builder works with. | Done, apart from what is listed as left. See below. |
+| 4. The description and the design | What Stage Manager does, Mia's keep, fix or drop on each item, then the modules. | Proposal. A first draft of the description exists. |
 | 5. The checking module first | It is built before the rest, because it judges the rest. | Proposal. |
 | 6. Build rounds | One thin workflow through every module, then one slice for each pull request. | Proposal. |
 
@@ -81,55 +81,95 @@ touch.
 
 ## Stage 2: the foundation
 
-The review in `dev/tmp/bouncer-foundation-2026-12-04/` came back on 4 December 2026. Nothing in
-it was built or tried: every design is on paper, and it lists what it could not verify. The
-plan takes these from it, each on Mia's word. Sheet 2 in `HANDOFF.md` asks her.
+Closed on 3 December 2026 (Pacific time), on Mia's word. A review in
+`dev/tmp/bouncer-foundation-2026-12-04/` gave the list. This is what was done, what she
+dropped, and what she accepted as it is.
 
-1. **Clean up first.** The eight steps of its page 4, starting with the cloud key that an agent
-   printed, the two token-shaped values in the shell profile, and the `gh` token that can
-   administer the organisation. While that token is on the Mac, an agent session there can
-   remove every lock of stage 1.
-2. **The judge repository.** The checks that count move to a second private repository that
-   the builder's credential cannot open. Before it is built, two things are tried on a
-   throwaway repository, because the review could not verify them: that the product repository
-   can run a check held there, and that a credential without the right to change workflow files
-   is refused when it tries.
-3. **What the judge checks beyond the tests:** it reads the test tool's structured results,
-   keeps a list of tests that were deleted, skipped or loosened, proves that each new test
-   fails on the old code, and breaks changed lines to see that a test notices.
-4. **Receipts.** One small signed file for each merge, which ties the verdict to the commit, the
-   version of the checks, the hashes of the raw outputs and Mia's approval. Each receipt holds
-   the fingerprint of the one before, in a third private repository. Mia checks one with one
-   command.
-5. **Mia's touch.** A change to the checks, and a release, need a tag signed with a key that
-   needs her touch on the Mac.
-6. **Privacy of the process.** Whether the agents' plans may train on the code is checked. Test
-   data stays made up. No private text goes into a log or a receipt.
-7. **What waits:** tests the builder never sees (stage 5), a second AI reviewer, faster CI
-   machines, GitHub's paid secret scanning, and GitHub's Enterprise plan.
+**Done.**
 
-**Done when:** each item that Mia accepts from the review is either done, with its proof in
-`LOG.md`, or is a card on the board with an owner.
+- **The judge.** The checks that count are in the private repository `bouncer-judge`. `bouncer`
+  calls them at one exact commit, and the rule on `main` requires the result,
+  `judge / verdict`. The judge compares ten check files with its own copies before it runs
+  them. `docs/adr/0002-judge-repository.md` has the decision, and it is accepted. A pull
+  request that changed a check file was blocked, which was shown by trying.
+- **A narrow token for the sandbox.** The sandbox `claude-bouncer` works with a token for
+  `bouncer` only, which can write code and open pull requests. It cannot read the judge and
+  cannot change a workflow file. The sandbox tool keeps the token outside the sandbox.
+- **SSH from the sandbox.** Network rules deny SSH to GitHub for `claude-bouncer`, and git in
+  that sandbox goes over the web address.
+- **The organisation.** Two-factor sign-in is required. The Claude GitHub App is limited to
+  selected repositories. The second account was removed. `bouncer` runs only GitHub's own
+  actions and two named ones, each pinned by hash.
+- **Secrets on the Mac.** Two commented-out exports with token-shaped values were deleted from
+  the shell profile. Mia believes that the cloud key which an agent printed was replaced.
+
+**Dropped by Mia,** as more than the work needs: the key that needs her touch, and the
+receipts.
+
+**Accepted by Mia as it is.**
+
+- Sessions on the Mac keep her full credential, which can administer the organisation.
+- Every sandbox can use the SSH key of the Mac. For `claude-bouncer` the ordinary paths are
+  denied. One path is left to a builder that looks for it.
+
+**What this leaves open.** Nothing proves that a merge was Mia's decision. A session on the
+Mac can change the judge and the rules. The judge does not yet notice a test that was deleted
+or loosened, prove that a new test fails on the old code, or break changed lines to see that a
+test notices. It does not compare `Cargo.toml`, the test scripts of the tooling, or the caller
+workflow. The judge repository has no checks of its own.
 
 ## Stage 3: the agent's kit
+
+**Done.**
 
 - **The record:** `PLAN.md`, `HANDOFF.md` and `LOG.md`. `PLAN.md` is in the repository, so a
   change to the plan goes through a pull request. `HANDOFF.md` and `LOG.md` are kept in the
   main checkout on Mia's Mac and are not in the repository, on her word of 3 December 2026, so
-  that an entry needs no pull request. They exist only there. `AGENTS.md` should name all
-  three, and that change to `AGENTS.md` goes in a pull request of its own.
-- **A small plugin** in the builders' sandbox, with the hooks and the red-green skill only. The
-  hooks are reminders. They are not locks.
-- **The Rust tools:** `cargo-mutants`, `proptest`, `cargo-insta`, `cargo-llvm-cov`, `gitleaks`,
-  `shellcheck` and `actionlint`, added to `scripts/setup.sh` in a pull request of its own.
-- **Red, then green, for Rust:** a program runs the new test, refuses a "red" that passes, and
-  keeps a hash of the test, so that a "green" from a changed test is refused.
-- **The scripts run on the Mac as well as in the sandbox.** Today `scripts/status.sh`,
-  `scripts/watch.sh` and `scripts/agent.sh` call `flock`, which the Mac does not have.
+  that an entry needs no pull request. They exist only there. `AGENTS.md` names all three.
+  Since 4 December 2026 the log holds one line for each thing that happened, and a hook writes
+  down what Mia types.
+- **Stacked pull requests.** `just pr` opens each pull request on top of the newest open one,
+  by a fixed rule, in `scripts/stack.sh`.
+- **Signed commits in the sandbox.** A key made inside the sandbox `claude-bouncer` is
+  registered on GitHub for signing only, and git there signs every commit. A test commit from
+  the sandbox was read back from GitHub as verified.
+- **The tools.** `scripts/setup.sh` also installs `cargo-insta`, `cargo-llvm-cov`, `gitleaks`,
+  `shellcheck` and `actionlint`, and warns when signing is off. `cargo-mutants` was there
+  already.
+- **Red, then green, for Rust.** `just red` and `just green` (`scripts/redgreen.sh`) record
+  that a named test failed before the code and passed after it. They refuse a "red" that
+  passes, a name that matches no test, a "green" with nothing changed, and a "green" from a
+  test file that was edited. It is an aid for the builder and not a lock. Its tests are a step
+  of the checks.
+- **The builder was told.** The session in the sandbox read a note about the narrow token, the
+  judge, signing and `just pr`, and answered each point.
+- **The kit works from a clean clone.** On 4 December 2026 the session in the sandbox ran
+  `just setup` and then `just ci` in a fresh clone there, and both ended with exit code 0. The
+  tools and crates were already on that machine, so a clean machine has not been tried.
+
+**Left.**
+
+- **Review `~/dev/tmp/bouncer-handoffs/`.** Mia asked on 3 December 2026 for this to be in the
+  plan. On 4 December 2026 the folder holds one page, a request to plan the shape diff in
+  merge review on GitHub, written by another session with her. The planning session has not
+  read it.
+- **Pin the versions of the tools in `scripts/setup.sh`.** The cargo tools are installed at
+  the newest release. The repository waits seven days before it takes a new release of a
+  dependency, and the tools should follow the same rule.
+- **The fingerprint of red, then green, covers the whole file.** A test that sits in the same
+  file as its code can never go green. Builders keep new tests in `tests/` until the
+  fingerprint covers the test alone.
+- **A small plugin in the sandbox,** with the hooks and the red-green skill of the kit. It is
+  open whether this is still wanted, now that the repository has its own hooks and its own
+  tool for red, then green.
+
+**Dropped by Mia** on 3 December 2026: making `scripts/status.sh`, `scripts/watch.sh` and
+`scripts/agent.sh` run on the Mac. They call programs that the Mac does not have. Builders work
+in the sandbox, and the judge checks every pull request on GitHub.
 
 **Done when:** a new session that reads only `AGENTS.md` can say where the work stands and what
-Mia decided, and `just setup` followed by `just ci` passes in a fresh checkout in the sandbox
-and on the Mac.
+Mia decided, and `just setup` followed by `just ci` passes in a fresh checkout in the sandbox.
+The second half was shown on 4 December 2026, in a clean clone.
 
 ## Stages 4 to 6, in short
 
