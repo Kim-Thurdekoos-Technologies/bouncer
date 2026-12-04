@@ -29,12 +29,14 @@ The session checked these from the sandbox right after, at about 21:20 UTC, with
   `gh run view <id> --json jobs`.
 - **Reads still refused.** `gh pr checks` and the REST list of check runs for a commit
   answer "Resource not accessible by personal access token".
-- **How to read the verdict.** A result belongs to one commit. Take the run of the commit at
-  the head of the pull request: `gh run list --commit <sha> --workflow ci.yml`, then
-  `gh run view <id> --json jobs`. A run that has not completed is not a verdict. The session
-  did not try `--commit`. It used `gh run list --branch <branch> --workflow ci.yml --json
-  databaseId,headSha` and matched headSha with the head commit. That way it read
-  `judge / verdict` "completed success" for pull requests 38 (d488326) and 39 (77d2355).
+- **How to read the verdict.** A result belongs to one commit. `<sha>` is the full hash of
+  the commit at the head of the pull request (`git rev-parse HEAD`). Run `gh run list
+  --commit <sha> --workflow ci.yml --json databaseId,headSha,status,conclusion`, then
+  `gh run view <id> --json jobs`. A short hash gives an empty list and no error. When the
+  commit has more than one run, take the newest. Only `judge / verdict` with "completed" and
+  "success" is a pass. No run, a run that has not completed, or any other result is not a
+  verdict. Tried at about 21:23 UTC, it printed run 47423426196, "completed", "success", for
+  d488326 (pull request 38), and run 47423634943 for pull request 39.
 - **Writes still refused.** Adding a label to issue 34 answered 403. The repository
   `bouncer-judge` still answers 404.
 - **The cost, named to Mia before she chose.** Record 0002 says under "What this stops" that a
