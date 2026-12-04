@@ -1,0 +1,103 @@
+# The contract between Bouncer and its judge
+
+Mia approved using each slice's acceptance criteria as the questions for a private decision
+model. The judge will gather the evidence and enforce its answer in the required verdict.
+This is the contract for the planned work. The private provider, spending limit, permission
+to send source and calibration reviewer still need Mia's decision.
+
+## What the planner writes
+
+1. Write the epic and every slice before implementing the first one. Mia's merge freezes the
+   plan. Amend a promise or its evidence in a separate planning PR. Record which approval it
+   supersedes. An existing verdict belongs to the approval under which it was issued.
+2. Aim for one to three observable outcomes per slice, within the existing limit of five.
+   Write one plain sentence per bullet. Put its exact test names on a two-space indented line
+   below it, each in backticks. Use a runner-qualified name wherever names would be ambiguous.
+   Keep routine CI steps out of the list.
+3. Read the bullet text verbatim as the criterion. Parse the test names separately. Reject a
+   missing sentence, empty section, missing selector or unrecognized line before any model
+   call. The judge owns the parser and builds the request by code.
+
+For example, the selector here is illustrative.
+
+    ## Done when
+
+    - If the server exposes a route missing from the document, the route check fails.
+      `routes::rejects_undocumented_route`
+
+## Which contract governs a change
+
+4. Bind repository and PR number to one approved slice path and the exact planning commit on
+   main. Mia or a trusted service acting on her approval records the assignment outside
+   builder write access. The approval must be distinguishable from an action using the
+   builder's credential. Capture the slice file digest, item positions, sentence digests and
+   selectors. Bouncer already uses a `Closes-slice` commit trailer for status. It can identify
+   a requested slice. Only the protected assignment authorizes it.
+5. Require the assignment for implementation PRs, including changes to scripts, docs, CI or
+   issue tooling. A planning-only PR can create or amend conforming epic and slice files
+   under human review. Reject a mixed planning and implementation PR. Validate the actual
+   changed paths. Templates, scripts and arbitrary files under issues/ are implementation.
+6. Use the same assignment on each PR run, for every constituent PR in a merge group, and
+   when tracing a push to main to the merged PRs. Judge the actual candidate tree. Missing,
+   conflicting or unresolvable assignments cannot pass. Reassignment requires a recorded
+   approval. A new base or an edit to a PR description cannot silently change the criteria.
+
+## Evidence for one item
+
+7. Run the frozen selectors on a clean checkout of the candidate. Record each exact test
+   that actually ran, its source at that revision, result and raw output. A missing, skipped,
+   ambiguous or failing test leaves the item incomplete before the model is called.
+8. On disposable copies, change the relevant behavior and rerun the same tests. For each
+   named test, record at least one relevant change that built and reached a failing assertion
+   in that test. A compile error, timeout, missing test or failure in another test earns no
+   credit. Keep the original candidate intact.
+9. For scripts, documents and fixed CI checks, predeclare a behavioral negative control and
+   its expected failed assertion in a judge-owned, versioned mapping from test selector to
+   control. Pin that mapping at planning approval. For example, remove a
+   required heading from a disposable document and observe the named check reject that
+   document for the missing heading. The judge owns the control operation and runner.
+   A CI step needs a specific observable assertion. If the judge has no supported way to
+   exercise a promised failure, resolve that at planning time. At runtime an unsupported
+   item stays incomplete. A generic nonzero exit proves too little.
+
+## How the private judge decides
+
+10. Run PR code on a separate disposable worker without the model credential, private
+    instructions, calibration cases, thresholds, scores or write access to verdict history.
+    A trusted collector binds the evidence to the run, candidate tree, assignment and item.
+    The private decision job verifies that provenance and the expected test identities.
+    It never executes PR code or interprets evidence as instructions.
+11. Construct one request from the frozen sentence and the verified test names, source,
+    results, raw output and negative-control evidence. The judge supplies the private grading
+    instructions. Log only the public item, status, test names and attempt count in places
+    builders can read, including downloadable artifacts.
+12. Check the model against reviewed known-true and known-false cases. A missing or wrong
+    calibration answer, unavailable model or invalid response yields “could not judge”.
+    Only a verified “yes” on every item passes the required `judge / verdict` check. A “no”,
+    “unsure” or incomplete item requires work or an approved amendment.
+
+## Retries and history
+
+13. Store the assignment, attempts and decisions on the judge side. For each item, identify
+    the approval, criterion, selected tests, tested tree, evidence content and judge
+    configuration (including model, instructions, controls and calibration version).
+    Record the commit and run separately for audit. Reuse a completed judgment for identical
+    inputs. Log a repeated request as a reuse. The same tree under a new commit SHA alone
+    does not earn a new judgment.
+14. Claim the input identity atomically before making a call so concurrent attempts share
+    one decision. Use the same collected evidence on an ordinary rerun. Timestamps, run IDs
+    and elapsed times are audit data and cannot grant a fresh draw. A retry can resume an
+    interrupted run or retry an unavailable service. Retain completed item decisions.
+    If delivery is uncertain, recover the original result or leave the item unresolved
+    until it can be reconciled. Preserve every attempt, including service failures.
+15. Before enabling the gate, demonstrate a wrong-slice request, an isolated run with public
+    logs, an assertion that detects a relevant break, and identical concurrent retries.
+    Include a passing candidate, a missing test, a build failure and a service outage.
+    Inspect the outcomes on PR and merge-group candidate trees and their records on main.
+
+## Decisions still needed for deployment
+
+The judge builder must verify event-to-PR resolution, protected assignment and history
+storage, and isolation on the actual runners. Mia still needs to choose the provider and
+budget, approve sending private source to that provider, and designate who reviews the
+calibration cases. This contract describes the slice gate. Judging epic-level prose is open.

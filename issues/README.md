@@ -99,5 +99,5 @@ problem too. An epic holds 10 slices at most, and the folder holds 2 epics at mo
 
 One epic is for one module, or for one slice through all the modules. One slice is for one pull
 request, except a slice whose work is done outside this repository. Such a slice says so, and a
-person closes its issue by hand. Slices are written just before they are built. When an epic's
+person closes its issue by hand. Write the epic and all its slices together. Mia merges them before implementation starts. When an epic's
 issue is closed, a later pull request removes its folder.
