@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Runs before Claude runs a shell command with the Bash tool. It refuses a command that holds
 # gh issue create (or gh issue new). No agent files an issue by hand. An issue is written as a
-# file in issues/ in a pull request, and a job on GitHub files it.
+# file in issues/ in a pull request. A job on GitHub will file it once that job is built;
+# issues/README.md says where that stands.
 #
 # The rule is one pattern, not a parser. The quotes ' " ` and backslashes are taken out, and
 # each run of blank space becomes one space. The text is refused when it holds the word gh
 # (at the start, or after a space, / ; & | ( ) { } $ or =), then flags (a word that starts
-# with -, with at most one word after it), then the word issue, then create or new. So it
-# also refuses a command that only mentions the words, such as grep "gh issue create" or a
+# with -, with at most one word after it), then the word issue, then flags, then create or
+# new, followed by the end or by a character that cannot go on a word. So it also refuses a command that only mentions the words, such as grep "gh issue create" or a
 # commit message given with -m. That is accepted: such text goes in a file instead.
 #
 # It is an aid and not a lock. It sees only the Bash tool of a Claude session started in
@@ -32,17 +33,17 @@ printf '%s' "$input" | jq -e 'type == "object"' > /dev/null 2>&1 \
   || deny "the hook input is not JSON."
 cmd=$(printf '%s' "$input" | jq -er '.tool_input.command | strings') \
   || deny "the hook input names no command."
-case "$cmd" in
+# \047 \042 \140 \134 are ' " ` and backslash.
+text=$(printf '%s' "$cmd" | tr -d '\047\042\140\134' | tr -s '[:space:]' ' ')
+case "$text" in
   *issue*) ;;
   *) exit 0 ;;
 esac
-
-# \047 \042 \140 \134 are ' " ` and backslash.
-text=$(printf '%s' "$cmd" | tr -d '\047\042\140\134' | tr -s '[:space:]' ' ')
-pattern='(^|[ /;&|(){}$=])gh( -[^ ]*( [^ -][^ ]*)?)* issue (create|new)($|[ ;&|()}])'
+flags='( -[^ ]*( [^ -][^ ]*)?)*'
+pattern="(^|[ /;&|(){}\$=])gh$flags issue$flags (create|new)(\$|[^A-Za-z0-9_-])"
 if [[ $text =~ $pattern ]]; then
   echo "issue-guard: this command holds gh issue create or new, even if only as words in text." >&2
-  echo "To mention them, put the text in a file and pass the file (git commit -F FILE). To file an issue, write it as a file in issues/ in a pull request; a job on GitHub files it." >&2
+  echo "To mention them, put the text in a file and pass the file (git commit -F FILE). To file an issue, write it as a file in issues/ in a pull request. A job on GitHub will file it once that job is built; issues/README.md says where that stands." >&2
   exit 2
 fi
 exit 0

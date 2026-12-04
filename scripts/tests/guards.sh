@@ -84,13 +84,20 @@ for c in "gh  issue   create" $'gh issue\n create' "gh -R o/r issue create" "gh 
   "/usr/bin/gh issue create" "true; gh issue create" "true && gh issue create" \
   "false || gh issue create" "echo x | gh issue create -F -" 'echo $(gh issue create)' \
   'bash -c "gh issue create"' "env A=1 gh issue create" "command gh issue create" "gh issue new" \
-  'grep "gh issue create" file' 'git commit -m "Refuse gh issue create"'; do
+  'grep "gh issue create" file' 'git commit -m "Refuse gh issue create"' "'gh' issue create" \
+  'echo `gh issue create`' 'g\h issue create' 'gh i"ssue" create' "gh is''sue create" \
+  'gh iss\ue create' "true;gh issue create" "true&&gh issue create" "echo x|gh issue create" \
+  "(gh issue create)" "{gh issue create;}" 'echo $gh issue create' "x=gh issue create" "(true)gh issue create" "{ true;}gh issue create" \
+  "gh issue create;true" "gh issue create&&true" "gh issue create|cat" "{ gh issue create}" \
+  "gh issue create>/dev/null" "gh issue create<body.txt" "gh -R o/r --foo bar issue create" \
+  "gh issue -R o/r create" "gh issue --repo o/r create"; do
   check 2 "$c" bash_tool "$c"
 done
 
 echo "issue-guard.sh allows a command without gh issue create"
-for c in "gh issue list" "gh issue view 3" "gh pr create --fill" "scripts/issue-sync.sh --dry-run" \
+for c in "gh issue list" "gh issue view 3" "gh pr create --fill" "just issue-check" \
   "ghx issue create" "gh issues create" "gh issue creates" "gh issue list --search create" \
+  "gh issue new-thing" "gh issue create2" \
   "cargo test"; do
   check 0 "$c" bash_tool "$c"
 done
@@ -98,6 +105,8 @@ done
 echo "issue-guard.sh, input it cannot judge"
 check 2 "input that is not JSON is refused" sh -c "echo 'not json' | '$repo/.claude/hooks/issue-guard.sh'"
 check 2 "input that names no command is refused" sh -c "echo '{}' | '$repo/.claude/hooks/issue-guard.sh'"
+check 2 "a command that is not a string is refused" \
+  sh -c "echo '{\"tool_input\":{\"command\":5}}' | '$repo/.claude/hooks/issue-guard.sh'"
 mkdir "$tmp/nojq"
 for t in bash cat; do ln -s "$(command -v "$t")" "$tmp/nojq/$t"; done
 check 2 "refused when jq is missing" env PATH="$tmp/nojq" "$repo/.claude/hooks/issue-guard.sh" < /dev/null
