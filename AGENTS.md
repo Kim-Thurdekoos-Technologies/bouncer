@@ -122,7 +122,7 @@ scripts/               The scripts behind the commands and the hooks, with their
 docs/                  The description of the checking module, the UI and backend design rules,
                        the Stage Manager sketches Mia liked, development.md, research/ and adr/
 issues/                The issue files. A job on GitHub will file them. It is not built yet.
-.claude/               The merge-review skill, its two subagents, and the two hooks
+.claude/               The merge-review skill, its two subagents, and the three hooks
 .githooks/             The pre-commit and pre-push hooks that `just setup` installs
 .github/               The workflows, Dependabot, the code owners, and the pull request template
 .bouncer-dev/          Check results and review evidence. Not in git. Safe to delete.
