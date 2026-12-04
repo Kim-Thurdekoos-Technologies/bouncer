@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Files the issue files in issues/ as issues on GitHub, and keeps their text up to date. The job
-# .github/workflows/issues.yml runs it on GitHub, on main, after a merge, and when an issue is
-# opened, edited, reopened or loses a label.
+# .github/workflows/issues.yml runs it on GitHub, on main. The workflow file says when.
 #
 #   scripts/issue-sync.sh [--dry-run]   --dry-run prints what it would do and writes nothing
 #
@@ -43,11 +42,14 @@
 #        no or not read, none     no             nothing: no comment is made
 #      The commit line ends by saying the issue is closed, or why step 7 kept it open. It never
 #      says who closed it. It makes the comment, edits it in place when its text differs, and
-#      leaves it when it is the same. Any comment that starts with MARK counts, whoever wrote it.
-#      Whether to check the writer is not decided. With more than one, it keeps the oldest up to
-#      date. A known limit: gh reads only the first 100 comments of an issue, so a status comment
-#      after those is not seen, and a second one is made. Epics, and issues this run created, get
-#      none. When the open pull requests cannot be read, it writes no status and says so.
+#      leaves it when it is the same. A comment counts only when it starts with MARK and the
+#      account that runs the job wrote it (gh's viewerDidAuthor). One that another account wrote
+#      is never edited; the run prints how many there are. With more than one of its own, it
+#      keeps the oldest up to date. gh reads only the first 100 comments of an issue and the
+#      first 100 commits of a pull request. So no status is decided for an issue with 100
+#      comments, and none is written when a pull request has 100 commits. Epics, and issues
+#      this run created, get none. When the open pull requests cannot be read, it writes no
+#      status and says so.
 #      --dry-run prints the text it would write. The form of the comment is a proposal of the
 #      planning session, and Mia accepts it by merging.
 # The type and the parent are set only when an issue is created. When gh creates the issue and
@@ -71,6 +73,8 @@ export LC_ALL=C
 
 MAX_ISSUES=1000
 MAX_PRS=100
+# gh reads the first 100 commits of each pull request and the first 100 comments of each issue.
+MAX_COMMITS=100 MAX_COMMENTS=100
 LABEL=no-file
 # Step 7 reads the commits this ref reaches, so a run on a branch closes nothing for its work.
 MAIN_REF=refs/remotes/origin/main
@@ -117,21 +121,24 @@ trap 'rm -rf "$tmp"' EXIT
 
 # One line for each issue: number, state, has the label, the path its last line names (or
 # nothing), the title and the compared body in base64, the state reason, and of the comments
-# whose first line is MARK: how many, and of the oldest its number (or "none") and its compared
-# text in base64. gh lists the comments oldest first.
+# whose first line is MARK and that this account wrote: how many, and of the oldest its number
+# (or "none") and its compared text in base64, then how many with MARK another account wrote, and
+# how many comments came back. gh lists the comments oldest first.
 # shellcheck disable=SC2016 # This is jq, and each $ in it is jq's.
 hub issue list --state all --limit "$MAX_ISSUES" --json number,title,body,state,labels,stateReason,comments \
   > "$tmp/json" || die "the call gh issue list failed. Nothing was written."
 jq -r --arg label "$LABEL" --arg pre "$PRE" --arg post "$POST" --arg mark "$MARK" '
   .[] | ((.body // "") | gsub("\r"; "") | sub("\\s+\\z"; "")) as $b
-  | [.comments[]? | select((.body // "") | gsub("\r"; "") | split("\n")[0] == $mark)] as $c
+  | [.comments[]? | select((.body // "") | gsub("\r"; "") | split("\n")[0] == $mark)] as $all
+  | ($all | map(select(.viewerDidAuthor == true))) as $c
   | ($b | split("\n") | last // "") as $l
   | [.number, .state, any(.labels[]; .name == $label),
      (if ($l | startswith($pre) and endswith($post)) and ($l | length) > ($pre + $post | length)
       then $l[($pre | length):($l | length) - ($post | length)] else "" end),
      (.title | @base64), ($b | @base64), (.stateReason // ""), ($c | length),
      (($c[0].url // "" | capture("#issuecomment-(?<id>[0-9]+)$").id) // "none"),
-     ($c[0].body // "" | gsub("\r"; "") | sub("\\s+\\z"; "") | @base64)] | @tsv' "$tmp/json" > "$tmp/issues" \
+     ($c[0].body // "" | gsub("\r"; "") | sub("\\s+\\z"; "") | @base64),
+     ($all | length) - ($c | length), (.comments // [] | length)] | @tsv' "$tmp/json" > "$tmp/issues" \
   || die "jq could not read the list that gh issue list gave. Nothing was written."
 [ "$(grep -c . "$tmp/issues")" -lt "$MAX_ISSUES" ] \
   || die "$MAX_ISSUES issues came back, the limit, so some may be missing. Nothing was written."
@@ -152,6 +159,8 @@ elif ! prs=$(jq length "$tmp/prs.json" 2> /dev/null) || ! jq -r '.[] | .number a
   no_status="jq could not read the list that gh pr list gave"
 elif [ "$prs" -ge "$MAX_PRS" ]; then
   no_status="$MAX_PRS pull requests came back, the limit, so some may be missing"
+elif [ "$(jq '[.[].commits | length] | max // 0' "$tmp/prs.json")" -ge "$MAX_COMMITS" ]; then
+  no_status="a pull request came back with $MAX_COMMITS commits, the limit, so some may be missing"
 fi
 
 # The plan: one line for each file, "what number path", the epic of a folder before its slices.
@@ -264,7 +273,11 @@ if [ -z "$no_status" ]; then
   done < "$tmp/prs" > "$tmp/work"
   while read -r what num f _; do
     if [ "$what" = create ] || [ "${f##*/}" = epic.md ]; then continue; fi
-    read -r state count cid had <<< "$(awk -F '\t' -v n="$num" '$1 == n { print $2, $8, $9, $10 }' "$tmp/issues")"
+    read -r state count cid foreign total had <<< "$(awk -F '\t' -v n="$num" '$1 == n { print $2, $8, $9, $11, $12, $10 }' "$tmp/issues")"
+    if [ "$total" -ge "$MAX_COMMENTS" ]; then
+      echo "skipped $num $f - 0 0"
+      continue
+    fi
     hash=$(awk -F '\t' -v p="$f" '$1 == p { print $2; exit }' "$tmp/named")
     awk -F '\t' -v p="$f" '$1 == "pr" && $2 == p { print $3 }' "$tmp/work" | sort -nu > "$tmp/prs.of"
     k=$(($(wc -l < "$tmp/prs.of")))
@@ -292,12 +305,12 @@ if [ -z "$no_status" ]; then
       if [ -n "$no_close" ]; then echo '- The commits on `main` were not read in this run.'; fi
     } > "$tmp/s$num"
     if [ "$count" = 0 ]; then
-      if [ -n "$hash" ] || [ "$k" != 0 ]; then echo "comment $num $f - 0"; fi
+      if [ -n "$hash" ] || [ "$k" != 0 ]; then echo "comment $num $f - 0 $foreign"; else echo "none $num $f - 0 $foreign"; fi
     elif [ "$(b64 "$(cat "$tmp/s$num")")" = "$had" ]; then
-      echo "same $num $f - $((count - 1))"
+      echo "same $num $f - $((count - 1)) $foreign"
     else
       [[ "$cid" =~ ^[0-9]+$ ]] || die "the url of the status comment of #$num does not end in a comment number, for $f. Nothing was written."
-      echo "edit $num $f $cid $((count - 1))"
+      echo "edit $num $f $cid $((count - 1)) $foreign"
     fi
   done < "$tmp/plan" > "$tmp/status"
 fi
@@ -362,11 +375,18 @@ if [ -n "$no_status" ]; then
   statuses="not read"
   echo "statuses not written: $no_status."
 fi
-while read -r what num f cid others; do
+while read -r what num f cid others foreign; do
+  if [ "$what" = skipped ]; then
+    printf '%-7s #%s  %s  %s\n' skipped "$num" "$f" "$MAX_COMMENTS comments came back, the limit, so its status comment may be missing. No status is decided for it in this run."
+    continue
+  fi
+  if [ "$foreign" != 0 ]; then
+    printf '%-7s #%s  %s\n' foreign "$num" "$foreign comment(s) with the marker that this account did not write. The job leaves them."
+  fi
   if [ "$others" != 0 ]; then
     printf '%-7s #%s  %s\n' marker "$num" "has $others other comment(s) with the marker. The job keeps the oldest up to date and deletes none."
   fi
-  if [ "$what" = same ]; then continue; fi
+  if [ "$what" = same ] || [ "$what" = none ]; then continue; fi
   statuses=$((statuses + 1))
   if [ -n "$dry" ]; then
     :

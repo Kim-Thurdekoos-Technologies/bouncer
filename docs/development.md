@@ -297,10 +297,10 @@ open issue that belongs to no file gets the label `no-file`. It closes a slice's
 commit that `origin/main` reaches has the line `Closes-slice: <path>`, as
 [issues/README.md](../issues/README.md) says. It keeps one status comment on each slice's issue,
 edited in place, that names that commit and the open pull requests that name the slice. When it
-cannot read the open pull requests, it writes no status and says so. It never reopens or deletes
-an issue or a comment. The job `.github/workflows/issues.yml` runs it on GitHub after a merge to
-`main` that changes `issues/`, and when an issue is opened, edited, reopened or loses a label. So
-there is no `just` command for it. It first ran there on 4 December 2026. Its own edits and
+cannot read the open pull requests, it writes no status and says so. When the checkout is
+shallow, it prints that closes were not looked at. It never reopens or deletes an issue or a
+comment. The job `.github/workflows/issues.yml` runs it on GitHub, on `main`, and the workflow
+file says when. So there is no `just` command for it. It first ran there on 4 December 2026. Its own edits and
 labels start no run, because GitHub starts no workflow for an event that a job makes with its own
 token.
 An issue belongs to its file by the file's path, so a file whose issue is open is not renamed
