@@ -56,6 +56,12 @@ jobs:
           tool: zizmor@1.33.1
       - run: zizmor --format=github .
 
+  # The judge: the same checks, held in the repository bouncer-judge, which the builders
+  # cannot open. For now it only reports, as "judge / verdict". ci-ok below is still the check
+  # that counts. See docs/adr/0002-judge-repository.md.
+  judge:
+    uses: Kim-Thurdekoos-Technologies/bouncer-judge/.github/workflows/judge.yml@705be347a4a47debb31c554f3f4efbf73fa02216
+
   # The one check to mark as required in the branch rules. Jobs can be added above without
   # touching the rules.
   ci-ok:
