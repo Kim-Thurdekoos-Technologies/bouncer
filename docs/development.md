@@ -273,12 +273,13 @@ the printed summary, and it refuses any outcome it does not know.
 ## Issue files
 
 `just issue-check` (`scripts/issue-check.sh [DIR]`) checks the form of the issue files in
-`issues/`: one folder for each epic, with `epic.md` and at most 10 slices named `01-<slug>.md`
-and so on. Each file must have the fixed headings, a short unique title and short text, and
-every "Done when" item of a slice names a test, a command or a check in backticks. The limits
-are constants at the top of the script. It prints one line for each problem, then PASS or
-FAIL. With no folder named and no `issues/` folder, it passes. A named folder that is not
-there fails.
+`issues/`: at most 2 folders, one for each epic, each with `epic.md` and at most 10 slices
+named `01-<slug>.md` and so on. A finished epic's folder is removed after its issue is closed.
+Each file must have the fixed headings, a short unique title and short text, and every "Done
+when" item of a slice names a test, a command or a check in backticks. The full form is in
+[issues/README.md](../issues/README.md). The limits are constants at the top of the script. It
+prints one line for each problem, then PASS or FAIL. With no folder named and no `issues/`
+folder, it passes. A named folder that is not there fails.
 
 Mia accepted this way of filing issues on 4 December 2026 ("Yes I accept the price We'll
 implement your recommendations."). The limits are a proposal of the session that built the
