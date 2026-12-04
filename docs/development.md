@@ -29,6 +29,7 @@ goes on writing, and the answer is usually there before it is asked for.
 | guards | `scripts/tests/guards.sh` |
 | agent | `scripts/tests/agent.sh` |
 | stack | `scripts/tests/stack.sh` |
+| redgreen | `scripts/tests/redgreen.sh` |
 
 The watcher, `just ci`, the pre-push hook and the GitHub workflow all run this file. Every
 step runs even when an earlier one fails, so one run shows every problem.
