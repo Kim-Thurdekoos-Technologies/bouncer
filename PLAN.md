@@ -1,8 +1,10 @@
 # Plan: build Bouncer
 
 Written on 4 December 2026 (UTC) by the planning session, with Mia. It is the high-level plan.
-Mia said on that day: "Okay so lets start with stage 0-3". Stages 0 to 3 are started on that
-word. Stages 4 to 6 are a proposal that she has not accepted.
+Mia said on that day: "Okay so lets start with stage 0-3". Stages 0 to 3 were started on that
+word. Later that day she said: "lets work in our own work tree for Description and design".
+Stage 4 was started on that word. She has not confirmed that reading. Stages 5 and 6 are a
+proposal that she has not accepted.
 
 `HANDOFF.md` has what Mia decided, in her words, and where the work stands. `LOG.md` has what
 happened, entry by entry.
@@ -31,11 +33,11 @@ folder mounted read-only, or on Mia's Mac.
 
 | Stage | What it does | State |
 |---|---|---|
-| 0. Mia's decisions | The brainstorm, then sheets of questions, each with a recommendation and a default. | Done for stages 1 to 3. |
+| 0. Mia's decisions | The brainstorm, then sheets of questions, each with a recommendation and a default. | Done for stages 1 to 3, apart from the brainstorm. See below. |
 | 1. A home with a lock | A private repository, and rules on GitHub for `main`. | Done, in the form Mia chose. See below. |
 | 2. The foundation | Secrets, dev ops, and the separation that stops an agent from passing itself. | Closed on Mia's word. See below. |
 | 3. The agent's kit | The record, the Rust tools, and the scripts a builder works with. | Done, apart from what is listed as left. See below. |
-| 4. The description and the design | What Stage Manager does, Mia's keep, fix or drop on each item, then the modules. | Proposal. A first draft of the description exists. |
+| 4. The description and the design | What Stage Manager does, Mia's keep, fix or drop on each item, then the modules. | Started. The first page is merged and waits for Mia's marks. See below. |
 | 5. The checking module first | It is built before the rest, because it judges the rest. | Proposal. |
 | 6. Build rounds | One thin workflow through every module, then one slice for each pull request. | Proposal. |
 
@@ -50,6 +52,12 @@ Stage Manager's build stops.
 - Every answer goes into `HANDOFF.md` with her words, and into `LOG.md`.
 
 **Done when:** every question that blocks stages 1 to 3 has an answer of hers in `HANDOFF.md`.
+
+**Not held: the brainstorm.** Mia asked for it on 4 December 2026 (UTC), before the plan. She
+gave the scope of Bouncer in one message. Seven questions were put to her then and have no
+answer: who uses Bouncer first, the first usable thing, what must never happen again, her place
+in the loop, a date, what Bouncer must not become, and wild wishes. It belongs before the
+design of the modules in stage 4.
 
 ## Stage 1: a home with a lock
 
@@ -70,6 +78,11 @@ account of its own and asked for Mia's approval on every pull request. She no lo
 login of the old second account, and chose to have every session use her credential, with no
 required approval, as the organisation has always worked. She merges by hand. `HANDOFF.md` has
 her words.
+
+**Changed again in stage 2.** The check that the rule requires is now `judge / verdict`, and
+not `ci-ok`. The branch need not be up to date. That rule was switched off on Mia's words "yes
+to upto date.", which were read as a yes to switching it off. She has not confirmed that
+reading.
 
 **Done when:** a pull request with a failing check cannot be merged. This was shown with pull
 request 4 on 4 December 2026 (UTC): GitHub reported the merge as blocked.
@@ -118,6 +131,9 @@ or loosened, prove that a new test fails on the old code, or break changed lines
 test notices. It does not compare `Cargo.toml`, the test scripts of the tooling, or the caller
 workflow. The judge repository has no checks of its own.
 
+The narrow token and the network rules are set for the sandbox `claude-bouncer` alone. Any
+other sandbox that works on this folder is outside them, until it is given the same.
+
 ## Stage 3: the agent's kit
 
 **Done.**
@@ -147,12 +163,12 @@ workflow. The judge repository has no checks of its own.
   `just setup` and then `just ci` in a fresh clone there, and both ended with exit code 0. The
   tools and crates were already on that machine, so a clean machine has not been tried.
 
+- **The page in `~/dev/tmp/bouncer-handoffs/` was reviewed,** as Mia asked on 3 December 2026.
+  It is a request to plan the shape diff comment. See "Asked for by Mia, and not yet in a
+  stage".
+
 **Left.**
 
-- **Review `~/dev/tmp/bouncer-handoffs/`.** Mia asked on 3 December 2026 for this to be in the
-  plan. On 4 December 2026 the folder holds one page, a request to plan the shape diff in
-  merge review on GitHub, written by another session with her. The planning session has not
-  read it.
 - **Pin the versions of the tools in `scripts/setup.sh`.** The cargo tools are installed at
   the newest release. The repository waits seven days before it takes a new release of a
   dependency, and the tools should follow the same rule.
@@ -162,6 +178,12 @@ workflow. The judge repository has no checks of its own.
 - **A small plugin in the sandbox,** with the hooks and the red-green skill of the kit. It is
   open whether this is still wanted, now that the repository has its own hooks and its own
   tool for red, then green.
+- **Three faults found on 4 December 2026.** Dependabot's weekly run for actions fails,
+  because it cannot read the judge repository. On the Mac the stop hook waits 90 seconds and
+  gates nothing, for want of `flock`. The edit guard works on the Mac only through a link to
+  GNU `realpath`.
+- **The merge review of the guards and the launcher.** Mia put it off on 3 December 2026 until
+  the building starts, and asked to be reminded then. No verdict exists.
 
 **Dropped by Mia** on 3 December 2026: making `scripts/status.sh`, `scripts/watch.sh` and
 `scripts/agent.sh` run on the Mac. They call programs that the Mac does not have. Builders work
@@ -171,13 +193,94 @@ in the sandbox, and the judge checks every pull request on GitHub.
 Mia decided, and `just setup` followed by `just ci` passes in a fresh checkout in the sandbox.
 The second half was shown on 4 December 2026, in a clean clone.
 
-## Stages 4 to 6, in short
+## Stage 4: the description and the design
+
+Started on 4 December 2026 (UTC), on Mia's words quoted at the top of this page.
+
+Readers who see Stage Manager write down what it does. Mia marks each item keep, fix or drop.
+The parts that any workflow needs are split from the parts that only a proposal needs. The
+modules are then designed from the description alone.
+
+**Done.**
+
+- **A draft of the description:** 62 things that Stage Manager does, in eight groups. It is on
+  Mia's Mac in `~/dev/tmp/bouncer-inventory-2026-12-04/`, and not in this repository. Its
+  reader ran nothing, and it describes one hour of Stage Manager's build.
+- **The keep, fix or drop sheet:**
+  [docs/description/keep-fix-drop.md](docs/description/keep-fix-drop.md). It has one row for
+  each of the 62, with a recommendation, and six questions that come first. Nothing on it is
+  decided until Mia marks it.
+
+**Left.** The order is a proposal.
+
+1. Mia answers the six questions of the sheet, then marks the 62 rows.
+2. The brainstorm of stage 0.
+3. Three decisions that the sheet does not ask and that have no default: what Bouncer runs on
+   (the same workflow service as Stage Manager, another, or its own store), what a person uses
+   first (the command only, or also an API and a screen), and the privacy rules that the first
+   module needs.
+4. One page of words, with one meaning for each. In Stage Manager "check" has five meanings.
+5. The split of the kept and fixed rows into what any workflow needs and what only a proposal
+   needs.
+6. The design of the modules, as a record in `docs/adr/`, marked "Proposed" until Mia accepts
+   it. The checking module gets its own.
+7. A decision on whether the pages of the draft come into this repository. The page that names
+   the old code never does.
+8. A refresh of the description when Stage Manager's build stops. A row whose entry changed is
+   open again, whatever its mark.
+
+**Done when, as a proposal:** Mia has marked every row, or has said which recommendations
+stand as assumptions, and she has accepted a record that names the modules and what each one
+owns.
+
+## Asked for by Mia, and not yet in a stage
+
+Mia asked for both on 4 December 2026. Her full words are in `HANDOFF.md`. Neither is planned
+in detail, because each waits on an answer of hers.
+
+### A grading matrix that GitHub runs as a check
+
+She asked that Bouncer "run a ai grading bot matrix as test that will be used by github as a
+one it's tests", by the same mechanism as in Stage Manager.
+
+- **Stage Manager has two tools that fit.** One grades the code against a locked list of
+  requirements, where a test claims a check by its id. It asks no model. The other gives raw
+  test output to a decision model and asks whether a "done when" line of the plan holds.
+  Neither runs as a check on GitHub today. Which one she means, or both, is not confirmed.
+- **The sheet of stage 4 has a row for each:** H1, recommended as fix, and H4, recommended as
+  drop. Her words came after the sheet.
+- **It rests on question 2 of the sheet:** whether a model's answer may stop work, or only
+  advise. A step inside `judge / verdict` stops a merge. A separate check that the rule does
+  not require is advice.
+- **What it needs before it can be built:** a list of requirements for Bouncer itself, which
+  Mia locks; a place for the lock where the builder cannot write, which is the judge
+  repository; and a way for a Rust test to claim a check. If a model is asked, it also needs a
+  key on GitHub in a job that runs no code of the pull request, and a limit on cost.
+- **The old tools are not copied as they are.** A review found that each could be made to pass
+  by the work it graded.
+- **Where it would go, as a proposal:** the design in stage 4, and the first build in stage 5,
+  as a step of the judge.
+
+### The shape diff comment on a pull request
+
+She said: "I want a post by the sand box that will post the updated shape diff as a comment.
+Only for reading? What ever is easier". She then asked for it to be in this plan.
+
+- **How it was read:** the builder in the sandbox posts the comment on its pull request and
+  replaces it on each push. It is for reading and holds no merge. She has not confirmed this.
+- **What exists:** the command that prints the comment, in another repository of hers. Nothing
+  posts it.
+- **What stands in the way:** shape reads programs that are declared as tables in Python and
+  JavaScript. Bouncer is Rust, so today the comment would have nothing to show. The command
+  also lives in a folder that the sandbox cannot see.
+- **A first step, as a proposal:** decide in the design of stage 4 that Bouncer's state
+  machines and workflow definitions are tables in data files that shape can read. The posting
+  can be tried from the sandbox with a made-up table before any Rust exists.
+
+## Stages 5 and 6, in short
 
 These are a proposal. They get their own detail when Mia accepts them.
 
-- **Stage 4:** readers who see Stage Manager write down what it does. Mia marks each item keep,
-  fix or drop. The parts that any workflow needs are split from the parts that only a proposal
-  needs. The modules are then designed from the description alone.
 - **The white room:** builders never open Stage Manager's code. Proj-mgmt is not mounted in
   their sandbox. They get the description, Mia's decisions, and the results of the old tests.
 - **Stage 5:** the checking module is built first.
@@ -191,4 +294,8 @@ These are a proposal. They get their own detail when Mia accepts them.
   so it does not build the engine.
 - **The Bouncer session** (in the sandbox) built the ground in this folder. Changes inside the
   repository are its work, through pull requests.
-- **Mia** decides, merges each pull request by hand, and holds the keys.
+- **A session on the Mac, started in this folder,** wrote the first page of stage 4. It works
+  in a worktree and runs the checks in the sandbox. So far most pull requests have come from
+  sessions on the Mac, and not from the sandbox.
+- **Mia** decides and holds the keys. She merges each pull request by hand, or tells the
+  planning session to merge the ones she names.
