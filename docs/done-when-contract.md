@@ -37,8 +37,10 @@ For example, the selector here is illustrative.
    issue tooling. A planning-only PR can create or amend conforming epic and slice files
    under human review. Reject a mixed planning and implementation PR. Validate the actual
    changed paths. Templates, scripts and arbitrary files under issues/ are implementation.
-6. Use the same assignment on each PR run, for every constituent PR in a merge group, and
-   when tracing a push to main to the merged PRs. Judge the actual candidate tree. Missing,
+6. Classify each constituent PR separately, including in mixed merge groups and on pushes
+   to main. A verified planning-only PR follows the planning review in point 5 and existing
+   required checks. Apply each implementation assignment to the actual combined candidate
+   tree. Require an up-to-date candidate verdict before GitHub can merge it. Missing,
    conflicting or unresolvable assignments cannot pass. Reassignment requires a recorded
    approval. A new base or an edit to a PR description cannot silently change the criteria.
 
@@ -46,7 +48,10 @@ For example, the selector here is illustrative.
 
 7. Run the frozen selectors on a clean checkout of the candidate. Record each exact test
    that actually ran, its source at that revision, result and raw output. A missing, skipped,
-   ambiguous or failing test leaves the item incomplete before the model is called.
+   ambiguous or failing test leaves the item incomplete before the model is called. Bound
+   collection per stream and per item while reading it. Check the complete request against
+   the approved input budget before sending. Oversized evidence is incomplete. Truncation
+   cannot turn incomplete evidence into a pass.
 8. On disposable copies, change the relevant behavior and rerun the same tests. For each
    named test, record at least one relevant change that built and reached a failing assertion
    in that test. A compile error, timeout, missing test or failure in another test earns no
@@ -69,7 +74,8 @@ For example, the selector here is illustrative.
     It never executes PR code or interprets evidence as instructions.
 11. Construct one request from the frozen sentence and the verified test names, source,
     results, raw output and negative-control evidence. The judge supplies the private grading
-    instructions. Log only the public item, status, test names and attempt count in places
+    instructions. Use a stand-in until Mia approves the provider, cost limit and sending
+    this evidence, including private source and raw output, to that destination. Log only the public item, status, test names and attempt count in places
     builders can read, including downloadable artifacts.
 12. Check the model against reviewed known-true and known-false cases. A missing or wrong
     calibration answer, unavailable model or invalid response yields “could not judge”.
@@ -93,7 +99,11 @@ For example, the selector here is illustrative.
 15. Before enabling the gate, demonstrate a wrong-slice request, an isolated run with public
     logs, an assertion that detects a relevant break, and identical concurrent retries.
     Include a passing candidate, a missing test, a build failure and a service outage.
-    Inspect the outcomes on PR and merge-group candidate trees and their records on main.
+    Keep a record of every trial with its tree, expected and actual outcome. Exercise PRs, a
+    mixed merge group and post-merge lookup on main. Advance the base after a green PR and
+    demonstrate GitHub blocks it until the new candidate passes. Activation requires a
+    passing trial record for every case, including a withheld provider response after it
+    accepted a request. That case may reuse the original result or stay unresolved.
 
 ## Decisions still needed for deployment
 

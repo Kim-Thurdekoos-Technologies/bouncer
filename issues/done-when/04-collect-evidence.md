@@ -12,6 +12,8 @@ The judge receives evidence for the tested tree while the worker running PR code
   `collector::requires_all_tests`
 - Evidence from a different tree, assignment or worker run is rejected.
   `collector::checks_provenance`
+- Oversized evidence leaves the item incomplete before any provider call.
+  `collector::rejects_oversized_evidence`
 
 ## Not in this slice
 

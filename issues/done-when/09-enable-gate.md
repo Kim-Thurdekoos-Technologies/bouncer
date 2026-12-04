@@ -8,8 +8,10 @@ The Bouncer caller pins the reviewed judge version and the required check enforc
 
 - An implementation PR assigned to the wrong slice stays blocked on GitHub.
   `integration::wrong_assignment_blocks_merge`
-- A passing merge candidate receives the required verdict for its tested tree.
+- A base change blocks a previously green PR until the new merge candidate passes.
   `integration::required_verdict_matches_tree`
+- Activation requires passing GitHub trial records for every case in point 15 of the contract at the approved planning commit.
+  `integration::requires_all_trial_records`
 
 ## Not in this slice
 

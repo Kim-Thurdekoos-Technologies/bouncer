@@ -8,7 +8,7 @@ The private judge resolves the same authorized slice and planning revision throu
 
 - Only a protected assignment authorized by Mia identifies which slice a change may satisfy.
   `assignment::requires_authorized_slice`
-- PR, merge-group and main events resolve every participating change to its approved contract.
+- PR, merge-group and main events apply the approved contract to each implementation PR and admit verified planning-only PRs under planning review.
   `assignment::resolves_each_event`
 - An unassigned implementation change or mixed planning and implementation change cannot pass.
   `assignment::enforces_scope`

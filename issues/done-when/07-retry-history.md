@@ -10,8 +10,8 @@ A repeat submission gets the same completed decision when its inputs have stayed
   `history::reuses_decision`
 - Changed inputs receive a new decision with a record of the earlier attempt.
   `history::records_changed_inputs`
-- An interrupted run resumes unresolved items and retains completed decisions.
-  `history::resumes_partial_run`
+- A lost provider reply leaves the item unresolved or recovers its original answer without a second evaluation.
+  `history::reconciles_lost_reply`
 
 ## Not in this slice
 

@@ -15,7 +15,7 @@ The private job builds the request by code and returns a decision for each item.
 
 ## Not in this slice
 
-- Implementing in Bouncer. This slice belongs in bouncer-judge. Use a stand-in until provider and spending approval.
+- Implementing in Bouncer. This slice belongs in bouncer-judge. Use a stand-in until Mia approves the provider, spending and sending private evidence.
 
 ## Read first
 
