@@ -77,7 +77,10 @@ For example, the selector here is illustrative.
 11. Construct one request from the frozen sentence and the verified test names, source,
     results, raw output and negative-control evidence. The judge supplies the private grading
     instructions. Use a stand-in until Mia approves the provider, cost limit and sending
-    this evidence, including private source and raw output, to that destination. Log only the public item, status, test names and attempt count in places
+    this evidence, including private source and raw output, to that destination. Enforce
+    the approved allowance across calibration, changed inputs and concurrent retries with
+    a provider hard cap or an atomic reservation before sending. Keep uncertain charges
+    reserved. Exhaustion gives “could not judge” without a new paid call. Log only the public item, status, test names and attempt count in places
     builders can read, including downloadable artifacts.
 12. Check the model against reviewed known-true and known-false cases. A missing or wrong
     calibration answer, unavailable model or invalid response yields “could not judge”.

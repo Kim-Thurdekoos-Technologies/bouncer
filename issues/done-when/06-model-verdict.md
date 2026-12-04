@@ -12,6 +12,8 @@ The private job builds the request by code and returns a decision for each item.
   `verdict::records_unavailability`
 - Builder-visible results expose only item identity, status, test names and attempt count.
   `verdict::limits_public_output`
+- Paid calls stay within the approved allowance across concurrent requests and calibration.
+  `verdict::enforces_approved_budget`
 
 ## Not in this slice
 
