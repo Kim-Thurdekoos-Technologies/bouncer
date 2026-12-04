@@ -2,7 +2,7 @@
 # shellcheck disable=SC2016,SC2317 # The backticks are Markdown. check runs the functions.
 # Tests scripts/issue-sync.sh in a repository made for the purpose (scripts/tests/lib.sh). A
 # stand-in for gh is put first on PATH. It keeps a small made-up list of issues in a JSON file,
-# runs the --jq text that issue-sync.sh gives it through jq, and writes down how it was called.
+# prints that file as the list, and writes down how it was called.
 # Nothing here uses the network.
 #
 # Exit code: 0 every test passed, 1 at least one did not.
@@ -23,7 +23,6 @@ put() { jq "$@" "$j" > "$j.new" && mv "$j.new" "$j"; }
 field() { put --argjson n "$num" --arg v "$2" "map(if .number == \$n then $1 else . end)"; }
 while [ $# -gt 0 ]; do
   case "$1" in
-    --jq) jq=$2 ;;
     --title) title=$2 ;;
     --body-file) body=$(cat "$2") ;;
     --add-label) label=$2 ;;
@@ -31,13 +30,13 @@ while [ $# -gt 0 ]; do
   shift
 done
 case "$what" in
-  "issue list") jq -r "$jq" "$j" ;;
+  "issue list") cat "$j" ;;
   "issue create")
     num=$(jq 'map(.number) | (max // 0) + 1' "$j")
     put --argjson n "$num" '. + [{number: $n, title: "", body: "", state: "OPEN", labels: []}]'
     field '.title = $v' "$title"
     field '.body = $v' "$body"
-    echo "https://github.com/example/bouncer/issues/$num"
+    if [ -e "$GH_FAKE/print" ]; then cat "$GH_FAKE/print"; else echo "https://example.invalid/issues/$num"; fi
     ;;
   "issue edit")
     [ -z "${title:-}" ] || field '.title = $v' "$title"
@@ -179,6 +178,19 @@ check 0 "  at once" test "$(grep -c -F '[create]' "$GH_FAKE/log")" = 2
 rm "$GH_FAKE/fail"
 check 0 "running it again is safe" sync
 check 0 "  and makes each issue once" test "$(jq length "$GH_FAKE/issues.json")" = 3
+for printed in "" "Created"; do
+  echo '[]' > "$GH_FAKE/issues.json"
+  : > "$GH_FAKE/log"
+  echo "$printed" > "$GH_FAKE/print"
+  check 1 "gh issue create that prints '$printed' and no number stops the run" sync
+  says "gh issue create printed '$printed' and no issue number, for issues/parse/epic.md"
+  check 0 "  at once" test "$(grep -c -F '[create]' "$GH_FAKE/log")" = 1
+done
+rm "$GH_FAKE/print"
+mkdir "$tmp/nojq"
+ln -s "$(command -v bash)" "$(command -v dirname)" "$tmp/nojq/"
+check 1 "with no jq it refuses" env PATH="$tmp/nojq" "$(command -v bash)" scripts/issue-sync.sh
+says "jq is not installed"
 
 check 1 "nothing is ever closed, reopened, deleted, commented or unlabelled" \
   grep -E '\[(close|reopen|delete|comment|--remove-label)\]' "$GH_FAKE/log"

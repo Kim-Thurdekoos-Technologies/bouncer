@@ -22,6 +22,9 @@
 # run against GitHub: the flags it gives gh were read from "gh issue create --help" and the like
 # in gh 2.106.0, and were not tried.
 #
+# It needs jq, and refuses when jq is not installed. gh only fetches the list as JSON, and jq
+# reads it, so the tests run the same jq program that runs on GitHub.
+#
 # Exit code: 0 done, 1 refused or failed, 64 wrong usage.
 set -euo pipefail
 export LC_ALL=C
@@ -48,6 +51,7 @@ case "$#:${1:-}" in
   1:--dry-run) dry="would " ;;
   *) usage ;;
 esac
+command -v jq > /dev/null || die "jq is not installed, and it is needed. Nothing was done."
 cd "$(dirname "$0")/.."
 if [ ! -d issues ]; then
   echo "no issues/ folder, nothing to file"
@@ -60,12 +64,14 @@ trap 'rm -rf "$tmp"' EXIT
 # One line for each issue: number, state, has the label, the path its last line names (or
 # nothing), and the title and the compared body in base64.
 # shellcheck disable=SC2016 # This is jq, and each $ in it is jq's.
-hub issue list --state all --limit "$MAX_ISSUES" --json number,title,body,state,labels --jq '
+hub issue list --state all --limit "$MAX_ISSUES" --json number,title,body,state,labels > "$tmp/json" \
+  || die "the call gh issue list failed. Nothing was written."
+jq -r '
   .[] | ((.body // "") | gsub("\r"; "") | sub("\\s+\\z"; "")) as $b
   | [.number, .state, any(.labels[]; .name == "no-file"),
      ([$b | capture("(^|\n)_This text is kept in `(?<p>[^`\n]+)` on `main`\\. An edit made here is overwritten\\._\\z") | .p][0] // ""),
-     (.title | @base64), ($b | @base64)] | @tsv' > "$tmp/issues" \
-  || die "the call gh issue list failed. Nothing was written."
+     (.title | @base64), ($b | @base64)] | @tsv' "$tmp/json" > "$tmp/issues" \
+  || die "jq could not read the list that gh issue list gave. Nothing was written."
 [ "$(grep -c . "$tmp/issues")" -lt "$MAX_ISSUES" ] \
   || die "$MAX_ISSUES issues came back, the limit, so some may be missing. Nothing was written."
 
@@ -121,7 +127,10 @@ while read -r what num f i; do
         num=$(hub issue create --title "$(cat "$tmp/$i.title")" --body-file "$tmp/$i.body" --type Task \
           --parent "$epic" | tail -n 1) || die "the call gh issue create failed, for $f."
       fi
-      num=${num##*/}
+      if [ -z "$dry" ]; then
+        [[ "${num##*/}" =~ ^[0-9]+$ ]] || die "gh issue create printed '$num' and no issue number, for $f."
+        num=${num##*/}
+      fi
       ;;
   esac
   [ "${f##*/}" != epic.md ] || epic=$num
