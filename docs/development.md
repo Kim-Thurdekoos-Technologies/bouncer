@@ -208,7 +208,7 @@ workflows in the table have run there, on GitHub's own machines.
 
 | File | What it does |
 |---|---|
-| `.github/workflows/ci.yml` | Runs `scripts/ci.sh` and checks the workflow files with `zizmor`. The job `ci-ok` passes only when every other job passed. |
+| `.github/workflows/ci.yml` | Calls the judge, which is the workflow in the repository `bouncer-judge`, at one exact commit. The judge compares ten check files with its own copies, runs `scripts/ci.sh --force`, and checks the workflow files with `zizmor`. Its one result shows as `judge / verdict`. Record 0002 in `docs/adr/` says why. |
 | `.github/workflows/advisories.yml` | Checks the dependencies for known security problems, every day and when a dependency changes. |
 | `.github/dependabot.yml` | Weekly updates for crates and for actions, with a seven-day wait after each release. |
 | `.github/pull_request_template.md` | Asks for the tree hash, the result and the verdict. |
@@ -219,7 +219,8 @@ repository.
 Set on GitHub, as the planning session read it there on 4 December 2026 (UTC):
 
 - **Branch rules for `main`.** A change comes only through a pull request. Its commits are
-  signed. The check `ci-ok` must pass. No approval is required. Nobody can bypass the rules.
+  signed. The check `judge / verdict` must pass. No approval is required. Nobody can bypass the
+  rules.
   The branch need not be up to date with `main`. On a private repository this needs GitHub
   Pro or Team.
 - **Merging.** Mia merges each pull request by hand. A merged branch is deleted, and merging
