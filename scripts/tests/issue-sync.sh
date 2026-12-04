@@ -11,6 +11,7 @@ set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 # The script reads the commits that HEAD reaches, so the repository gets one that names nothing.
 git commit -q --allow-empty -m "The first commit"
+git update-ref refs/remotes/origin/main HEAD
 
 export GH_FAKE="$tmp/gh"
 mkdir -p "$tmp/bin" "$GH_FAKE"
@@ -319,14 +320,17 @@ fresh
 scripts/issue-sync.sh > /dev/null
 cp "$GH_FAKE/issues.json" "$tmp/base.json"
 first=$(git rev-parse HEAD)
-# start: main holds only the first commit, and the epic #1 and the slices #2 and #3 are open.
+# start: main and origin/main hold only the first commit, and the epic #1 and the slices #2 and
+# #3 are open.
 start() {
-  git checkout -q main && git reset -q --soft "$first"
+  git checkout -q main && git reset -q --soft "$first" && git update-ref refs/remotes/origin/main "$first"
   cp "$tmp/base.json" "$GH_FAKE/issues.json"
   : > "$GH_FAKE/log"
 }
-# say: a commit on HEAD with the message on stdin, kept as it is written.
-say() { git commit -q --allow-empty --cleanup=verbatim -F -; }
+# say: a commit on HEAD with the message on stdin, kept as it is written, and origin/main moved
+# to it. put does the same and leaves origin/main where it is.
+put() { git commit -q --allow-empty --cleanup=verbatim -F -; }
+say() { put && git update-ref refs/remotes/origin/main HEAD; }
 # ran: run the script quietly, then print the numbers it closed.
 ran() { scripts/issue-sync.sh > /dev/null && closed; }
 closed() { sed -n 's/.*\[issue\] \[close\] \[\([0-9]*\)\].*/\1/p' "$GH_FAKE/log" | tr '\n' ' '; }
@@ -371,7 +375,8 @@ for line in " Closes-slice: issues/parse/01-read.md" "Closes-slice: issues/parse
   "Closes-slice: issues/parse/01-read.md'; touch '$tmp/ran" "Closes-slice: \"issues/parse/01-read.md\"" \
   "Closes-slice: issues/parse/\$(touch $tmp/ran)01-read.md" "Closes-slice: issues/parse/\`touch $tmp/ran\`.md" \
   "Closes-slice: issues\\parse\\01-read.md" "Closes-slice: issues/parse/01-read.md\\" \
-  "Closes-slice: issues/parse/$(printf '%05000d' 1).md"; do
+  "Closes-slice: issues/parse/$(printf '%05000d' 1).md" \
+  "Closes-slice: nothing"$'\n'"issues/parse/01-read.md" "Closes-slice: issues/parse/01-read.md"$'\t'"junk"; do
   start
   printf 'Words\n\n%s\n' "$line" | say
   check 0 "no close for: $(printf '%q' "${line:0:80}")" test "$(ran)" = ""
@@ -385,7 +390,20 @@ start
 git checkout -q -b side
 printf 'Side\n\nCloses-slice: issues/parse/01-read.md\n' | say
 git checkout -q main
-check 0 "a commit on a branch that HEAD does not reach closes nothing" test "$(ran)" = ""
+git update-ref refs/remotes/origin/main "$first"
+check 0 "a commit on a branch that origin/main does not reach closes nothing" test "$(ran)" = ""
+start
+git checkout -q -b side2
+printf 'Side\n\nCloses-slice: issues/parse/01-read.md\n' | put
+check 0 "a run on that branch, with origin/main behind it, closes nothing" test "$(ran)" = ""
+git checkout -q main
+for type in fixed extended; do
+  start
+  printf 'Read\n\nCloses-slice: issues/parse/01-read.md\n' | say
+  git config grep.patternType "$type"
+  check 0 "with grep.patternType $type, the slice is still closed" test "$(ran)" = "2 "
+  git config --unset grep.patternType
+done
 start
 printf 'Read\n\nCloses-slice: issues/parse/01-read.md\n' | say
 reason 2 REOPENED
@@ -419,21 +437,28 @@ says "the call gh issue close 2 failed, for issues/parse/01-read.md"
 rm "$GH_FAKE/fail"
 # Copies of scripts/ and issues/ where git cannot tell which commits main holds.
 g() { git -c user.name=test -c user.email=test@example.invalid "$@"; }
-mkdir "$tmp/deep" "$tmp/plain" "$tmp/empty"
-cp -R scripts issues "$tmp/deep/"
-cp -R scripts issues "$tmp/plain/"
-cp -R scripts issues "$tmp/empty/"
-g -C "$tmp/deep" init -q -b main
-g -C "$tmp/deep" add -A
-g -C "$tmp/deep" commit -q -m "Files" -m "Closes-slice: issues/parse/01-read.md"
-g -C "$tmp/deep" commit -q --allow-empty -m "More"
+for where in deep plain empty broken; do
+  mkdir "$tmp/$where"
+  cp -R scripts issues "$tmp/$where/"
+done
+for where in deep empty broken; do
+  g -C "$tmp/$where" init -q -b main
+  g -C "$tmp/$where" add -A
+  g -C "$tmp/$where" commit -q -m "Files" -m "Closes-slice: issues/parse/01-read.md"
+  g -C "$tmp/$where" commit -q --allow-empty -m "More"
+done
+g -C "$tmp/deep" update-ref refs/remotes/origin/main HEAD
+g -C "$tmp/broken" update-ref refs/remotes/origin/main HEAD
+gone=$(g -C "$tmp/broken" rev-parse HEAD~1)
+rm "$tmp/broken/.git/objects/${gone:0:2}/${gone:2}"
 g clone -q --depth 1 "file://$tmp/deep" "$tmp/shallow"
-g -C "$tmp/empty" init -q -b main
-for where in shallow plain empty; do
+for case in "shallow|the clone is shallow" "plain|this folder is not a git work tree" \
+  "empty|there is no origin/main here" "broken|git log failed"; do
+  where=${case%%|*}
   start
   check 0 "in a folder where git cannot tell ($where), the run passes" \
     env GIT_CEILING_DIRECTORIES="$tmp" "$tmp/$where/scripts/issue-sync.sh"
-  says "closes not looked at:"
+  says "closes not looked at: ${case#*|}, so the script cannot tell which commits main holds."
   says "issue-sync: create 0, update 0, label 0, close not read, same 3"
   check 0 "  and closes nothing" test "$(closed)" = ""
 done
@@ -442,10 +467,10 @@ check 0 "the full clone of the same commits closes the slice" \
   env GIT_CEILING_DIRECTORIES="$tmp" "$tmp/deep/scripts/issue-sync.sh"
 check 0 "  once" test "$(closed)" = "2 "
 
-# The close calls above: 1 + 1 + 2 + 1 (all the lines) + 1 (the next run) + 1 (the call that failed) + 1 (the full
+# The close calls above: 1 + 1 + 2 + 1 (all the lines) + 2 (grep.patternType) + 1 (the next run) + 1 (the call that failed) + 1 (the full
 # clone). Each has exactly this form.
-check 0 "the section calls close 8 times, each with --reason completed and nothing else" \
-  test "$(grep -c -x -E 'gh \[issue\] \[close\] \[[0-9]+\] \[--reason\] \[completed\]' "$GH_FAKE/all")|$(grep -c -F '[close]' "$GH_FAKE/all")" = "8|8"
+check 0 "the section calls close 10 times, each with --reason completed and nothing else" \
+  test "$(grep -c -x -E 'gh \[issue\] \[close\] \[[0-9]+\] \[--reason\] \[completed\]' "$GH_FAKE/all")|$(grep -c -F '[close]' "$GH_FAKE/all")" = "10|10"
 check 1 "nothing is ever reopened, deleted, commented or unlabelled" \
   grep -E '\[(reopen|delete|comment|--remove-label)\]' "$GH_FAKE/all"
 

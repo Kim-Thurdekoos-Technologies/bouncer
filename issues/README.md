@@ -17,9 +17,10 @@ edit an issue on GitHub. The job overwrites its text from `main`. Change the fil
 pull request. Do not rename or renumber a file whose issue is open: the issue belongs to the file
 by its path, and the job refuses to run.
 
-Closing an issue is a person's act, with one exception. When a commit on `main` has a line that
-reads exactly `Closes-slice: issues/<epic>/<NN>-<slug>.md`, the job closes that slice's issue
-as completed. The line is the whole line: no space before it, one space after the colon, and
+Closing an issue is a person's act, with one exception. When a commit that `origin/main`
+reaches has a line that reads exactly `Closes-slice: issues/<epic>/<NN>-<slug>.md`, the job
+closes that slice's issue as completed. On GitHub the job's checkout has `origin/main` at the
+commit that was pushed, so a run on a branch closes nothing for that branch's work. The line is the whole line: no space before it, one space after the colon, and
 nothing after the path. Mia asked for this on 4 December 2026. The planning session proposed
 this form, and Mia accepts it by merging.
 

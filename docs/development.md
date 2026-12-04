@@ -294,7 +294,7 @@ check first and refuses when it fails. It creates each missing issue, the epic a
 each slice as a Task under its epic, and updates a title or a body that has changed. The last
 line of each body names its file, and that line is how the script finds the issue again. An
 open issue that belongs to no file gets the label `no-file`. It closes a slice's issue when a
-commit that `HEAD` reaches has the line `Closes-slice: <path>`, as
+commit that `origin/main` reaches has the line `Closes-slice: <path>`, as
 [issues/README.md](../issues/README.md) says. It never reopens or deletes an issue. The job `.github/workflows/issues.yml` runs it on GitHub after a merge to
 `main` that changes `issues/`, so there is no `just` command for it. It first ran there on
 4 December 2026.

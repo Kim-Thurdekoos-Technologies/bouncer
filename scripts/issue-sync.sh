@@ -21,14 +21,17 @@
 #   5. It creates each missing issue, the epic before its slices, and updates a title or a body
 #      that differs.
 #   6. It puts the label no-file on each open issue that belongs to no file, unless it has it.
-#   7. It closes, as completed, the open issue of a slice when a commit that HEAD reaches has a
-#      line that reads exactly "Closes-slice: <path of the slice file>". It does not close an
-#      issue that a person reopened, nor one this run created. When the clone is shallow or git
-#      cannot read the commits, it says that closes were not looked at, and goes on.
+#   7. It closes, as completed, the open issue of a slice when a commit that origin/main reaches
+#      has a line that reads exactly "Closes-slice: <path of the slice file>". On GitHub the
+#      job's checkout has origin/main at the commit that was pushed. It does not close an issue
+#      that a person reopened, nor one this run created. When there is no origin/main, the clone
+#      is shallow or git cannot read the commits, it says that closes were not looked at, and
+#      goes on.
 # The type and the parent are set only when an issue is created. When gh creates the issue and
 # then fails to set them, a later run does not repair that.
 # It closes only in step 7. It never reopens, deletes or comments, and never removes a label. It
-# prints one line for each file, each label and each close, then a summary. With no issues/ folder it does nothing.
+# prints one line for each file, each label and each close, then a summary. With no issues/
+# folder it does nothing.
 #
 # Every call to gh goes through hub(), so that scripts/tests/issue-sync.sh can put a stand-in in
 # its place. A gh call that fails stops the run at once. Running it again is safe. On its first
@@ -44,6 +47,8 @@ export LC_ALL=C
 
 MAX_ISSUES=1000
 LABEL=no-file
+# Step 7 reads the commits this ref reaches, so a run on a branch closes nothing for its work.
+MAIN_REF=refs/remotes/origin/main
 
 die() {
   echo "issue-sync: $*" >&2
@@ -144,17 +149,19 @@ if [ -n "$need" ]; then
 fi
 
 # Step 7 is decided here, from the table read at the start, before anything is written. A
-# commit that HEAD reaches closes a slice when a line of its message reads exactly
+# commit that MAIN_REF reaches closes a slice when a line of its message reads exactly
 # "Closes-slice: <path>". The message comes from outside, so a path counts only when it has the
 # form of a slice file and is, letter for letter, one of the slices this run listed. Any other
 # line is skipped without a word. "close" lines go to the file close, "kept" lines say why not.
-# When git cannot tell which commits HEAD reaches, no_close says why, and nothing is closed.
+# When git cannot tell which commits MAIN_REF reaches, no_close says why, and nothing is closed.
 no_close="" so="so the script cannot tell which commits main holds"
 if [ "$(git rev-parse --is-inside-work-tree 2> /dev/null)" != true ]; then
   no_close="this folder is not a git work tree, $so"
+elif ! git rev-parse -q --verify "$MAIN_REF^{commit}" > /dev/null; then
+  no_close="there is no origin/main here, $so"
 elif [ "$(git rev-parse --is-shallow-repository 2> /dev/null)" != false ]; then
   no_close="the clone is shallow, $so"
-elif ! git -c log.showSignature=false log -z --format='%H%n%B' --grep='^Closes-slice: ' HEAD \
+elif ! git -c log.showSignature=false log -z --format='%H%n%B' -F --grep='Closes-slice: ' "$MAIN_REF" \
   > "$tmp/commits" 2> /dev/null; then
   no_close="git log failed, $so"
 fi
@@ -165,6 +172,8 @@ if [ -z "$no_close" ]; then
     [[ "$hash" =~ ^[0-9a-f]{40,64}$ ]] || continue
     while IFS= read -r line; do
       p=${line#Closes-slice: }
+      # The pattern follows NAME in scripts/issue-check.sh. The real guard is that the path
+      # must be one of the slices this run listed.
       if [ "$p" != "$line" ] && [[ "$p" =~ ^issues/[a-z0-9][a-z0-9-]*/[0-9][0-9]-[a-z0-9][a-z0-9-]*\.md$ ]]; then
         printf '%s\t%s\n' "$p" "${hash:0:12}"
       fi
