@@ -1,26 +1,27 @@
 name: issues
 
 # Runs scripts/issue-sync.sh, which files the issue files in issues/ as issues on GitHub. Every
-# run is a full run of that script. The header of the script says what a run does.
-# Some triggers and rights here are for two steps of the script: closing the issue of a slice
-# when a commit on main has its "Closes-slice:" line, and keeping a status comment on each
-# slice's issue. A script without those steps simply runs more often.
+# run is a full run of that script. The header of the script says what a run does. Step 7 of it
+# closes the issue of a slice when a commit on main has its "Closes-slice:" line. Step 8 keeps
+# one status comment on each slice's issue. Some triggers and rights here are there for those
+# two steps.
 # A run starts:
 # - after every push to main. There is no paths filter, because a merge that changes no issue
-#   file can still close a slice's issue. This is for the close step.
+#   file can still close a slice's issue (step 7) and change its status comment (step 8).
 # - when a pull request is opened, reopened, pushed to or closed, on any base, so that a stacked
-#   pull request counts too. This is for the status comment.
+#   pull request counts too. This keeps the status comment (step 8) up to date.
 # - when an issue is opened, edited, reopened or loses a label, so that an open issue with no
 #   file gets its label in that run and not at the next merge.
 # - by hand. Then it only prints what it would do, unless dry_run is switched off.
 # Why the rest is as it is:
-# - pull-requests: read lets the script list the open pull requests and their commits. This is
-#   for the status comment.
-# - The checkout takes main with its whole history. The close step reads the commits of
-#   origin/main, and a shallow copy does not hold them. With "ref: main" the scripts and the
-#   issue files a run uses are main's, whatever started the run. This does not cover a pull
-#   request that changes this file itself, because GitHub runs that pull request's copy of the
-#   file. The job is skipped for a pull request from a fork, as said at the job below.
+# - pull-requests: read lets step 8 list the open pull requests and their commits.
+# - The checkout takes main with its whole history. Steps 7 and 8 read the commits of
+#   origin/main. In a shallow copy step 7 closes nothing, and step 8 says that the commits on
+#   main were not read.
+#   With "ref: main" the scripts and the issue files a run uses are main's, whatever started the
+#   run. This does not cover a pull request that changes this file itself, because GitHub runs
+#   that pull request's copy of the file. The job is skipped for a pull request from a fork, as
+#   said at the job below.
 # The job's own writes to issues start no run. GitHub starts no workflow for an event that
 # a job makes with its own GITHUB_TOKEN.
 on:
