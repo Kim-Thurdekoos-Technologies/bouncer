@@ -208,6 +208,27 @@ says "its title is that of open issue #6. An issue belongs to its file by the fi
 says "Do not rename or renumber a file whose issue is open: put the old name back"
 check 0 "  and nothing was written" test "$(writes)" = "$before"
 
+echo "a run after an issue event, with every file same"
+echo '[]' > "$GH_FAKE/issues.json"
+fresh
+check 0 "the files are filed" sync
+jq '. + [{number: 9, title: "By hand", body: "Words", state: "OPEN", labels: []}]' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 0 "an issue opened by hand, with no file, passes" sync
+says "label   #9  no-file"
+check 0 "  and only the label is written: it is made, and put on #9" \
+  test "$(writes):$(grep -c -F '[edit] [9] [--add-label] [no-file]' "$GH_FAKE/log")" = "2:1"
+was=$(issue 2 .body)
+jq --arg b "Changed by hand.
+
+$(foot 01-read.md)" 'map(if .number == 2 then .body = $b else . end)' "$GH_FAKE/issues.json" \
+  > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 0 "a body changed by hand passes" sync
+says "update  #2  issues/parse/01-read.md"
+check 0 "  and the file's text is written back" test "$(issue 2 .body)" = "$was"
+
 echo "the label"
 fresh
 jq -n --arg a "$(foot 09-gone.md)" --arg b "$(foot 01-read.md)" \

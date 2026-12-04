@@ -18,7 +18,9 @@ pull request. Closing an issue is a person's act. Do not rename or renumber a fi
 is open: the issue belongs to the file by its path, and the job refuses to run.
 
 **The job.** `.github/workflows/issues.yml` runs on a merge to `main` that changes `issues/`,
-or by hand with `dry_run`. The check is a step of the checks (`scripts/ci.sh`).
+or by hand with `dry_run`. It also runs when an issue is opened, edited, reopened or loses a
+label. So an edit made on GitHub is overwritten at once, and an issue with no file gets the label
+`no-file` at once. The check is a step of the checks (`scripts/ci.sh`).
 
 ## The form
 
