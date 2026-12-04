@@ -37,12 +37,9 @@ this form, and Mia accepts it by merging.
 The job also keeps one status comment on each slice's issue, edited in place. Mia asked for it
 on 4 December 2026. Its form is a proposal of the planning session, and Mia accepts it by
 merging. A pull request works on a slice when one of its commits has the line
-`Closes-slice: <path>`, as above. A commit may also have a line `Slice-note: <text>`, and the
-newest note of a pull request counts. The comment names the commit on `main` that finishes the
-slice and the open pull requests that work on it, each with its note. A note is shown only when
-it is 1 to 120 characters long and holds only letters, digits, spaces and `. , : ; ( ) ' / -`,
-with no space at either end and no link. The comment is the job's: an edit made there is
-overwritten. Until a person changes the workflow so that the job may read pull requests and
+`Closes-slice: <path>`, as above. The comment names the commit on `main` that finishes the
+slice and the open pull requests that work on it. The comment is the job's: an edit made there
+is overwritten. Until a person changes the workflow so that the job may read pull requests and
 runs when a pull request opens, the job writes no status and says so.
 
 **The job.** `.github/workflows/issues.yml` runs on a merge to `main` that changes `issues/`,
