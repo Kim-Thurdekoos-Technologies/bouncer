@@ -30,7 +30,8 @@
 #      commits, it says that closes were not looked at, and goes on.
 #   8. It keeps one status comment on the issue of each slice, open or closed: the comment whose
 #      first line is MARK. It names the commit that origin/main reaches and that names the slice
-#      (step 7), and the open pull requests that name it in a line "Closes-slice: <path>". The list:
+#      (step 7), and the open pull requests that name it in a line "Closes-slice: <path>", each
+#      with its note from a line "Slice-note: <text>" when the note may be shown. The list:
 #        commit    pull requests  comment there  the list
 #        yes       some           yes or no      the commit, then the pull requests
 #        yes       none           yes or no      the commit
@@ -75,6 +76,8 @@ LABEL=no-file
 MAIN_REF=refs/remotes/origin/main
 # The first line of the status comment of a slice's issue (step 8).
 MARK='<!-- issue-sync: status. The job keeps this comment. An edit made here is overwritten. -->'
+# A note is shown only when it is 1 to 120 of these characters and starts and ends with no space.
+NOTE="^[A-Za-z0-9.,:;()'/-]([A-Za-z0-9 .,:;()'/-]{0,118}[A-Za-z0-9.,:;()'/-])?$"
 
 die() {
   echo "issue-sync: $*" >&2
@@ -240,7 +243,8 @@ awk -F '\t' 'FILENAME == ARGV[1] { split($0, w, " "); if (w[1] != "create") num[
   }' "$tmp/plan" "$tmp/issues" "$tmp/named" > "$tmp/close"
 
 # Step 8 is decided here, also from what was read at the start, before anything is written.
-# "pr" lines say which pull request names which slice.
+# "pr" lines say which pull request names which slice. "note" lines hold a pull request's note,
+# or the sentence that says it is not shown, and the last one counts. A link is not shown either.
 # Then for each slice whose issue exists: its text in the file s<number>, and a line "comment",
 # "edit" or "same", with the comment's number and how many other comments have the marker.
 : > "$tmp/status"
@@ -249,6 +253,14 @@ if [ -z "$no_status" ]; then
     pr=${row%%$'\t'*} line=${row#*$'\t'}
     [[ "$pr" =~ ^[0-9]+$ ]] || continue
     if named "$line"; then printf 'pr\t%s\t%s\n' "$p" "$pr"; fi
+    t=${line#Slice-note: }
+    if [ "$t" = "$line" ]; then
+      :
+    elif [[ "$t" =~ $NOTE ]] && [[ "$t" != *://* ]] && [[ "$t" != *[Ww][Ww][Ww].* ]]; then
+      printf 'note\t%s\t Note: %s\n' "$pr" "$t"
+    else
+      printf 'note\t%s\t A note was given and not shown, because of its length or a character.\n' "$pr"
+    fi
   done < "$tmp/prs" > "$tmp/work"
   while read -r what num f _; do
     if [ "$what" = create ] || [ "${f##*/}" = epic.md ]; then continue; fi
@@ -271,7 +283,8 @@ if [ -z "$no_status" ]; then
         printf -- '- Commit `%s` on `main` finishes this slice.%s\n' "$hash" "$end"
       fi
       head -n 5 "$tmp/prs.of" | while read -r n; do
-        printf -- '- Pull request #%s is open.\n' "$n"
+        printf -- '- Pull request #%s is open.%s\n' "$n" \
+          "$(awk -F '\t' -v n="$n" '$1 == "note" && $2 == n { t = $3 } END { printf "%s", t }' "$tmp/work")"
       done
       if [ "$k" -gt 5 ]; then echo "- And $((k - 5)) more open pull requests."; fi
       if [ -z "$hash$no_close" ] && [ "$k" = 0 ]; then echo "- No open pull request names this slice."; fi
