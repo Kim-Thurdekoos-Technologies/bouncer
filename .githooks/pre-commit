@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Refuses a commit on main or in the main checkout (scripts/guard.sh), then quick checks only. The full checks run in the watcher and before a push.
+set -euo pipefail
+scripts/guard.sh commit
+cargo fmt --all --check
+typos

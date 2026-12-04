@@ -1,0 +1,162 @@
+# Bouncer: instructions for agents
+
+This file is for any AI agent that works in this repository. `CLAUDE.md` imports it, so there
+is one set of instructions and not two. Keep it under 200 lines.
+
+## What this is
+
+Bouncer is a verification engine. Something an AI made goes in, a locked list of rules is held
+against it, and it comes out only when the checks that count have passed or a named person
+has allowed an exception. It is written in Rust and will be used as one command that returns
+a verdict file.
+
+**Nothing of the engine is built yet.** The workspace holds a skeleton: one library crate
+and one command that only prints its version. What exists is the ground to build on: the
+checks, the watcher, the review procedure and this file.
+
+[docs/verification-engine-2026-12-03.md](docs/verification-engine-2026-12-03.md) describes
+the engine in nine parts and 52 subparts. It describes and decides nothing. Do not treat a
+line in it as a requirement. Mia decides what is built and in what order. When a task leaves
+open how the engine should behave, stop and ask. Do not fill the gap from that page.
+
+[docs/ui-design-rules.md](docs/ui-design-rules.md) and
+[docs/backend-design-rules.md](docs/backend-design-rules.md) are Mia's general rules for a web
+UI and for a backend with an API. They are copies, and they were written for web apps and not
+for Bouncer. Bouncer has no screen, API or server today, and the rules do not say that it gets
+one. When a task builds one of those parts, read the rules first. When a rule does not fit a
+command-line tool in Rust, or goes against this file, stop and ask.
+
+[docs/stage-manager-sketches/](docs/stage-manager-sketches/README.md) holds the sketches of
+Stage Manager's screen that Mia chose or accepted. They show what she liked in the earlier
+work. They are not a design for Bouncer.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `just setup` | Installs the tools and the git hooks. Run it once in a fresh checkout. |
+| `just watch` | Keeps the checks running in the background. One per checkout, in its own terminal. |
+| `just status` | What the checks found for the files as they are now. `just status --wait 120` waits for a run to finish. |
+| `just ci` | Runs every check now, in the foreground. A tree that already passed is not rerun. |
+| `just test <words>` | Runs the tests whose names match. Use this while you work on one thing. |
+| `just fmt` | Formats the code. |
+| `just review-evidence` | Collects the evidence for a merge review. |
+| `just agent <name> [prompt]` | Starts an agent in `.claude/worktrees/<name>` on the branch `<name>`, with its own watcher. |
+| `just agents` | Lists every checkout. Fails when the main checkout has changes. |
+| `just agent-rm <name>` | Removes a worktree that is clean and pushed. |
+
+"The checks" are the steps in `scripts/ci.sh`: format, spelling, clippy with warnings as
+errors, the tests, the doc tests, the dependency rules, and the tests of the guards and of the agent launcher. The
+watcher, `just ci`, the pre-push hook and GitHub all run that one file.
+
+## How to work here
+
+1. **Do not stop to run the whole suite.** When the watcher is running it checks every change
+   within two seconds of the edit, and builds in its own directories, so it never blocks
+   your own `cargo` commands. Keep working, and ask `just status` when you want the result.
+   If it says NOT CHECKED, no watcher is running: use `just ci`.
+2. **A result belongs to a tree.** Every result is filed under the git tree hash of the files
+   it judged (`scripts/tree-hash.sh`). When you report that the checks pass, give the hash.
+   A pass for another tree says nothing about this one.
+3. **Quote raw output.** When you say a command passed or failed, show what it printed. The
+   logs are in `.bouncer-dev/ci/<tree>/`. A sentence of yours about the output is not
+   evidence.
+4. **Small changes.** One purpose for each branch and each pull request, and about 400 lines
+   added and removed at most. The merge review returns SPLIT above that.
+5. **Tests come with the code.** Every behavior you add has a test that fails when the
+   behavior is broken. `just review-evidence` breaks the changed lines on purpose to find
+   out.
+
+## Done
+
+A change is done when all of these are true for the same tree:
+
+- `just status` or `just ci` says PASS.
+- The merge review (below) says MERGE.
+- The work is committed on a branch, and the tree hash is in your report.
+
+"It compiles" and "the tests I ran pass" are not done. If you stop before done, say exactly
+what is left and what failed.
+
+## Merge review
+
+Before you call a change done, and whenever you are asked to review, follow
+[.claude/skills/merge-review/SKILL.md](.claude/skills/merge-review/SKILL.md). In Claude Code
+that is `/merge-review`. One question decides it: **would you, as the reviewer, merge this
+into your codebase?**
+
+Review rules, for any reviewer, human or AI:
+
+- Run the change. A verdict names the tree it judged and the checks that were run.
+- A blocking finding is shown: file and line, what sets it off, what happens, and the test,
+  command or trace that proves it. A suspicion that cannot be shown is dropped.
+- Read the diff before the author's description, and check the description against the code.
+- No findings is not a pass. Unknown is not a pass.
+- The reviewer does not edit the change. The author does not review their own change in the
+  same session: the review runs in fresh subagents that are given the diff and the evidence
+  and nothing else.
+
+## Layout
+
+```
+crates/bouncer-core/   The types and the rules of judgement. Pure: no files, no network, no clock.
+crates/bouncer-cli/    The `bouncer` command. Thin: it reads arguments and calls the library.
+scripts/               ci.sh, watch.sh, status.sh, tree-hash.sh, review-evidence.sh, setup.sh
+docs/                  The description of the engine, the UI and backend design rules,
+                       the Stage Manager sketches Mia liked, development.md, and adr/
+.claude/               The merge-review skill, its two subagents, and the stop hook
+.github/               The workflows, Dependabot, and the pull request template
+.bouncer-dev/          Check results and review evidence. Not in git. Safe to delete.
+```
+
+New crates go in `crates/` and are named `bouncer-<part>`. Add one when a part needs
+something `bouncer-core` may not have, such as files or the network, and not before. Every
+dependency is declared once in the root `Cargo.toml` under `[workspace.dependencies]`.
+
+## Rules for code
+
+The lints in the root `Cargo.toml` enforce most of these. They are listed so that you know
+why a build fails.
+
+- No `unsafe`. It is forbidden for the whole workspace.
+- No `unwrap`, `expect`, `panic!`, `todo!` or `unimplemented!` outside tests. A gate that
+  panics has given no verdict. Return an error.
+- A failure is never turned into a success, a default or an empty value without saying so.
+  When the code does not know, it says that it does not know.
+- The same input gives the same output. No dependence on the order of a hash map, the clock,
+  the locale or the current directory in `bouncer-core`.
+- Every public item has a doc comment that says what it is for.
+- An `#[allow(...)]` carries a `reason = "..."`.
+- A new dependency needs a reason in the pull request. `deny.toml` lists the licenses that
+  may come in.
+
+## The checks are not yours to weaken
+
+Bouncer exists because work should not be let through by the one who made it. The same holds
+for the work on Bouncer.
+
+- Do not make a check pass by loosening it: no deleted or weakened test, no lint switched
+  off, no step taken out of `scripts/ci.sh`, no rule relaxed in `deny.toml`.
+- Changes to `scripts/`, `.github/`, `.claude/`, `deny.toml`, `clippy.toml`, the lints in
+  `Cargo.toml`, `rust-toolchain.toml` and this file go in a pull request of their own, with
+  no other change in it, and a person merges it.
+- If a check is wrong, say so and stop. Do not work around it.
+
+## Git
+
+- Work in your own worktree, made by `just agent <name>`. Nobody edits the main checkout or
+  another agent's worktree. A hook refuses such an edit, and `scripts/guard.sh` refuses a
+  commit in the main checkout and any push that changes `main`.
+- Work on a branch. Never commit to `main`, never force-push, never merge a pull request.
+  Merging is a person's decision.
+- The pre-push hook refuses a push when there are changes that are not committed, or when
+  the checks do not pass on what is being pushed. Do not skip it with `--no-verify`.
+- A commit message says what changed and why, in plain sentences.
+- Decisions that are hard to undo get a short record in `docs/adr/`. A record written by an
+  agent is marked "Proposed" until Mia accepts it.
+
+## Writing
+
+Documents here are written in plain English: short sentences, common words, and one idea in
+each sentence. Say who did what. Do not claim that something was checked, decided or reviewed
+unless it was, and say by whom.

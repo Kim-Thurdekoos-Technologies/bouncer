@@ -1,0 +1,53 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+# Every dependency is declared once here and inherited with `workspace = true`.
+[workspace.dependencies]
+bouncer-core = { path = "crates/bouncer-core" }
+
+clap = { version = "4", features = ["derive"] }
+
+# Test-only
+assert_cmd = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# A gate that panics has given no verdict. Library code returns errors.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "warn"
+print_stderr = "warn"
+# Pedantic lints that cost more than they give here.
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+
+# Fast local loop: keep line numbers for backtraces, drop the rest of debuginfo.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+# Arithmetic that overflows stops the program in every build. It never returns a wrong number.
+overflow-checks = true
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
