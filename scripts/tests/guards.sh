@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests scripts/guard.sh, .claude/hooks/worktree-guard.sh, the change of checkout in
-# .claude/hooks/stop-gate.sh, and that the git hooks and .claude/settings.json call them.
+# Tests scripts/guard.sh, .claude/hooks/worktree-guard.sh, .claude/hooks/issue-guard.sh, the
+# change of checkout in .claude/hooks/stop-gate.sh, and that the git hooks and .claude/settings.json call them.
 # It works in a repository made for the purpose (scripts/tests/lib.sh).
 #
 # Exit code: 0 every test passed, 1 at least one did not.
@@ -20,6 +20,10 @@ stop() {
     | CLAUDE_PROJECT_DIR=$1 "$repo/.claude/hooks/stop-gate.sh"
 }
 push() { printf '%s\n' "$@" | scripts/guard.sh push; }
+# bash_tool COMMAND: what the issue guard is given when Claude is about to run COMMAND.
+bash_tool() {
+  jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}' | "$repo/.claude/hooks/issue-guard.sh"
+}
 zeros=0000000000000000000000000000000000000000
 
 echo "before the first commit"
@@ -69,6 +73,43 @@ check 0 "the edit guard runs before Edit, Write and NotebookEdit" jq -e \
   '.hooks.PreToolUse | any(.matcher == "Edit|Write|NotebookEdit" and (.hooks | any(.command | endswith("/.claude/hooks/worktree-guard.sh"))))' "$settings"
 check 0 "the stop gate runs on Stop" jq -e \
   '.hooks.Stop | any(.hooks | any(.command | endswith("/.claude/hooks/stop-gate.sh")))' "$settings"
+check 0 "the issue guard runs before Bash" jq -e \
+  '.hooks.PreToolUse | any(.matcher == "Bash" and (.hooks | any(.command | endswith("/.claude/hooks/issue-guard.sh"))))' "$settings"
+
+echo "issue-guard.sh refuses a command that runs gh issue create"
+check 2 "the plain command" bash_tool "gh issue create --title x"
+says "issues/"
+# shellcheck disable=SC2016 # the dollar signs are for the guard to read, not to expand
+for c in "gh  issue   create" "GH_REPO=o/r gh issue create" "command gh issue create" \
+  "env A=1 gh issue create" "xargs gh issue create" "gh -R o/r issue create" "gh --repo=o/r issue create" \
+  "gh issue --repo o/r create" "/usr/bin/gh issue create" "gh issue new" "true; gh issue create" \
+  "true && gh issue create" "false || gh issue create" "echo x | gh issue create -F -" \
+  "(gh issue create)" "{ gh issue create; }" 'echo $(gh issue create)' \
+  'echo "$(gh issue create)"' 'echo `gh issue create`' "bash -c 'gh issue create'" \
+  'sh -lc "true; gh issue create"' "eval 'gh issue create'"; do
+  check 2 "$c" bash_tool "$c"
+done
+# shellcheck disable=SC2016 # the dollar signs are for the guard to read, not to expand
+for c in "find . -exec gh issue create ;" 'timeout 9 gh issue create' '"$GH" issue create' \
+  "echo 'gh issue create" $'cat <<EOF\ngh issue create\nEOF'; do
+  check 2 "$c, which it cannot judge" bash_tool "$c"
+  says "cannot tell"
+done
+
+echo "issue-guard.sh allows a command that only mentions the words"
+for c in 'grep "gh issue create" file' "grep -r 'gh issue create' ." "echo gh issue create" \
+  'git commit -m "Refuse gh issue create"' "ls # gh issue create" "gh issue list" \
+  "gh issue view 3" "gh -R o/r issue list" "scripts/issue-sync.sh --dry-run" "cargo test"; do
+  check 0 "$c" bash_tool "$c"
+done
+
+echo "issue-guard.sh, input it cannot judge"
+check 2 "input that is not JSON is refused" sh -c "echo 'not json' | '$repo/.claude/hooks/issue-guard.sh'"
+check 2 "input that names no command is refused" sh -c "echo '{}' | '$repo/.claude/hooks/issue-guard.sh'"
+mkdir "$tmp/nojq"
+for t in bash cat; do ln -s "$(command -v "$t")" "$tmp/nojq/$t"; done
+check 2 "refused when jq is missing" env PATH="$tmp/nojq" "$repo/.claude/hooks/issue-guard.sh" < /dev/null
+says "jq is not installed"
 
 echo "worktree-guard.sh, a session started in a worktree"
 check 0 "an edit in its own worktree is allowed" edit "$one/a.txt" "$one"
