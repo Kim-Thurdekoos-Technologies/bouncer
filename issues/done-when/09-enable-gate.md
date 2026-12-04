@@ -6,7 +6,7 @@ The Bouncer caller pins the reviewed judge version and the required check enforc
 
 ## Done when
 
-- An implementation PR assigned to the wrong slice stays blocked on GitHub.
+- An implementation PR claiming a slice that conflicts with its approved assignment stays blocked on GitHub.
   `integration::wrong_assignment_blocks_merge`
 - A base change blocks a previously green PR until the new merge candidate passes.
   `integration::required_verdict_matches_tree`

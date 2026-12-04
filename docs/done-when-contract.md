@@ -32,7 +32,7 @@ For example, the selector here is illustrative.
    builder write access. The approval must be distinguishable from an action using the
    builder's credential. Capture the slice file digest, item positions, sentence digests and
    selectors. Bouncer already uses a `Closes-slice` commit trailer for status. It can identify
-   a requested slice. Only the protected assignment authorizes it.
+   a requested slice. Reject a request that conflicts with the protected assignment.
 5. Require the assignment for implementation PRs, including changes to scripts, docs, CI or
    issue tooling. A planning-only PR can create or amend conforming epic and slice files
    under human review. A separate approved retirement PR may remove exactly the base files
@@ -43,8 +43,8 @@ For example, the selector here is illustrative.
    to main. A verified planning-only PR follows the planning review in point 5 and existing
    required checks. Apply each implementation assignment to the actual combined candidate
    tree. Require an up-to-date candidate verdict before GitHub can merge it. Missing,
-   conflicting or unresolvable assignments cannot pass. Reassignment requires a recorded
-   approval. A new base or an edit to a PR description cannot silently change the criteria.
+   conflicting or unresolvable assignments cannot pass. An amended assignment takes effect only on a new PR head with a fresh required
+   check. Keep the old assignment immutable for any head that already has a verdict. A new base or an edit to a PR description cannot silently change the criteria.
 
 ## Evidence for one item
 
@@ -106,7 +106,10 @@ For example, the selector here is illustrative.
     Keep historical approvals as written. Demonstrate a wrong-slice request, an isolated run with public
     logs, an assertion that detects a relevant break, and identical concurrent retries.
     Include a passing candidate, a missing test, a build failure and a service outage.
-    Keep a record of every trial with its tree, expected and actual outcome. Exercise PRs, a
+    On otherwise passing evidence, a single “no” or “unsure” must block an actual merge.
+    Record each trial’s tree, judge revision, configuration, expected and actual outcome.
+    Qualify the approved deployment before enabling it. Label stand-in and fault-injection
+    runs and exercise the approved provider path with permitted trial data. Exercise PRs, a
     mixed merge group and post-merge lookup on main. Advance the base after a green PR and
     demonstrate GitHub blocks it until the new candidate passes. Activation requires a
     passing trial record for every case, including a withheld provider response after it
