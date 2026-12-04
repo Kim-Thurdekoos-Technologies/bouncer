@@ -1,7 +1,7 @@
 # 0002 The judge repository
 
-**Status:** Proposed. Written by Claude (the planning session) on 2026-12-04. Mia has not
-reviewed it. Nothing in it is built.
+**Status:** Accepted. Mia said yes on 2026-12-03 (Pacific time). Written by Claude (the
+planning session) on 2026-12-04 (UTC). Nothing in it was built when she accepted it.
 
 ## Context
 
@@ -92,8 +92,9 @@ job from git history. Nothing is lost.
    one of them fails on purpose, because a judge that has only seen good changes has not shown
    that it can say no.
 
-**Open, for Mia.** Whether she accepts this record. Until she does, its status stays
-"Proposed" and nothing is built.
+**Accepted.** Mia was asked whether she accepts this record and answered "Yes". She also said
+that the planning session merges the pull requests of this work itself, up to and including the
+switch.
 
 **What is built later, on top of this, each with its own record:** the list of deleted, skipped
 or loosened tests; the proof on GitHub's machine that a new test fails on the old code; the
