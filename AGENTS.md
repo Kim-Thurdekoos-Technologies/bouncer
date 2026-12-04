@@ -44,9 +44,11 @@ work. They are not a design for Bouncer.
 | `just agent <name> [prompt]` | Starts an agent in `.claude/worktrees/<name>` on the branch `<name>`, with its own watcher. |
 | `just agents` | Lists every checkout. Fails when the main checkout has changes. |
 | `just agent-rm <name>` | Removes a worktree that is clean and pushed. |
+| `just pr --title <t> --body-file <f>` | Opens the pull request for this branch, on top of the newest open one. |
+| `just stack` | Lists the open pull requests, each stack from the bottom to the top. |
 
 "The checks" are the steps in `scripts/ci.sh`: format, spelling, clippy with warnings as
-errors, the tests, the doc tests, the dependency rules, and the tests of the guards and of the agent launcher. The
+errors, the tests, the doc tests, the dependency rules, and the tests of the guards, of the agent launcher and of the stack tool. The
 watcher, `just ci`, the pre-push hook and GitHub all run that one file.
 
 ## How to work here
@@ -151,6 +153,10 @@ for the work on Bouncer.
   Merging is a person's decision.
 - The pre-push hook refuses a push when there are changes that are not committed, or when
   the checks do not pass on what is being pushed. Do not skip it with `--no-verify`.
+- Open every pull request with `just pr`. A fixed rule in `scripts/stack.sh` puts it on top
+  of the newest open pull request that no bot wrote, or on `main` when none is open, and
+  merges that base into your branch first. Never choose the base by hand. `--onto <branch>`
+  is only for when Mia says so.
 - A commit message says what changed and why, in plain sentences.
 - Decisions that are hard to undo get a short record in `docs/adr/`. A record written by an
   agent is marked "Proposed" until Mia accepts it.

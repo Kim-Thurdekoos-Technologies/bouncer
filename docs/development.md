@@ -28,6 +28,7 @@ goes on writing, and the answer is usually there before it is asked for.
 | deny | `cargo deny --offline check bans licenses sources` |
 | guards | `scripts/tests/guards.sh` |
 | agent | `scripts/tests/agent.sh` |
+| stack | `scripts/tests/stack.sh` |
 
 The watcher, `just ci`, the pre-push hook and the GitHub workflow all run this file. Every
 step runs even when an earlier one fails, so one run shows every problem.
@@ -160,6 +161,30 @@ directories under `~/.cargo/build/`, and nothing removes them.
 
 `scripts/tests/guards.sh` tests the guards and `scripts/tests/agent.sh` tests the launcher.
 Both are steps in `scripts/ci.sh`.
+
+## Stacked pull requests
+
+`just pr` (`scripts/stack.sh open`) is the one way to open a pull request. A fixed rule
+chooses the branch that it sits on, so that nobody chooses it by judgement:
+
+1. Take the open pull requests that no bot wrote and that are not for the current branch.
+2. When there are none, the base is the default branch.
+3. Otherwise the base is the branch of the newest top: the pull request with the highest
+   number among those that no other one sits on.
+
+`--onto <branch>` names the base by hand, and is for when Mia says so. `scripts/stack.sh
+base` prints what the rule chooses and changes nothing.
+
+`open` refuses on the default branch and when there are changes that are not committed. It
+fetches, and when the branch does not hold `origin/<base>` yet it merges it in with a signed
+merge commit. On a conflict it undoes the merge and stops. It never rebases and never
+force-pushes. It pushes through the pre-push hook, opens the pull request, and prints
+`STACKED #<n> on <base>`. When the branch has an open pull request already it only pushes
+and prints `EXISTS #<n> on <base>`, so it is safe to run again.
+
+`just stack` (`scripts/stack.sh list`) prints the open pull requests, each stack from the
+bottom to the top. `scripts/tests/stack.sh` tests all of this with a stand-in for `gh` and a
+local remote. It is a step in `scripts/ci.sh`.
 
 ## Merge review
 

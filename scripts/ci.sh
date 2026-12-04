@@ -31,6 +31,7 @@ steps=(
   "deny|cargo deny --offline check bans licenses sources"
   "guards|scripts/tests/guards.sh"
   "agent|scripts/tests/agent.sh"
+  "stack|scripts/tests/stack.sh"
 )
 
 export CARGO_TERM_COLOR=never NO_COLOR=1
