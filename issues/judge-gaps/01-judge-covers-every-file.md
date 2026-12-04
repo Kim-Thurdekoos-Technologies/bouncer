@@ -3,7 +3,7 @@
 ## Outcome
 
 The judge compares the lints in `Cargo.toml`, the tests of the tooling, the caller workflow and
-the issue scripts with its own copies. Each trial below is shown by trying.
+the issue scripts with its own copies.
 
 ## Done when
 

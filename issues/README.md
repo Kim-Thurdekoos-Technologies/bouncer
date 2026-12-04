@@ -1,6 +1,9 @@
 # Issues
 
 This folder holds the text of Bouncer's issues. Each issue on GitHub is made from a file here.
+Mia accepted this way of filing issues on 4 December 2026 ("Yes I accept the price We'll
+implement your recommendations."). The limits below are a proposal of the session that built
+the check, and she accepts them by merging.
 
 ## How an issue comes to be
 
@@ -21,7 +24,8 @@ The check is not a step of the judge, so a person or an agent runs it by hand.
 An epic is a folder `issues/<epic>/` with `epic.md` and its slices, `01-<slug>.md`,
 `02-<slug>.md` and so on, in the order of work. A name is lowercase letters, digits and
 hyphens, and starts with a letter or a digit. This README and any path part that starts with
-`_` are skipped. Any other name is a problem. `_templates/` holds a template for each kind.
+`_` are skipped. Any other name is a problem, and so is a symbolic link in a part that is
+not skipped. `_templates/` holds a template for each kind.
 
 Line 1 is `# Title`: 70 characters at most, no full stop at the end, and no other file has the
 same title. Then these headings, in this order, and no others:
