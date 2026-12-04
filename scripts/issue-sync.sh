@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Files the issue files in issues/ as issues on GitHub, and keeps their text up to date. It is
-# meant to run on GitHub, on main, after a merge. No job runs it yet.
+# Files the issue files in issues/ as issues on GitHub, and keeps their text up to date. The job
+# .github/workflows/issues.yml runs it on GitHub, on main, after a merge.
 #
 #   scripts/issue-sync.sh [--dry-run]   --dry-run prints what it would do and writes nothing
 #
@@ -16,6 +16,8 @@
 #      has the title of an open issue, as a renamed file does. The message says the way out:
 #      put the old name back, or close that issue and the next run files a new one. The limits
 #      of scripts/issue-check.sh bound what one run can create: 2 epics and 20 slices.
+#      When it is to create an issue, it reads the issue types, also in --dry-run, and refuses
+#      when one it needs is missing: Epic for an epic.md, Task for a slice.
 #   5. It creates each missing issue, the epic before its slices, and updates a title or a body
 #      that differs.
 #   6. It puts the label no-file on each open issue that belongs to no file, unless it has it.
@@ -25,9 +27,9 @@
 # for each file and each label, then a summary. With no issues/ folder it does nothing.
 #
 # Every call to gh goes through hub(), so that scripts/tests/issue-sync.sh can put a stand-in in
-# its place. A gh call that fails stops the run at once. Running it again is safe. It has not
-# run against GitHub: the flags it gives gh were read from "gh issue create --help" and the like
-# in gh 2.106.0, and were not tried.
+# its place. A gh call that fails stops the run at once. Running it again is safe. On its first
+# run on GitHub, on 4 December 2026, gh created the epic and then failed: there was no type Epic.
+# The next run made the slices, but the epic kept no type. That is why it checks the types first.
 #
 # It needs jq, and refuses when jq is not installed. gh only fetches the list as JSON, and jq
 # reads it, so the tests run the same jq program that runs on GitHub.
@@ -123,6 +125,19 @@ while read -r f; do
 done < "$tmp/files" > "$tmp/plan"
 awk -F '\t' 'NR == FNR { file[$0] = 1; next } $2 == "OPEN" && $3 == "false" && !($4 in file) { print $1 }' \
   "$tmp/files" "$tmp/issues" > "$tmp/label"
+need=$(awk '$1 == "create" { print ($3 ~ /\/epic\.md$/ ? "Epic" : "Task") }' "$tmp/plan" | sort -u)
+if [ -n "$need" ]; then
+  # shellcheck disable=SC2016 # This is GraphQL, and each $ in it is GraphQL's.
+  hub api graphql -F owner='{owner}' -F name='{repo}' -f query='query($owner:String!,$name:String!){
+    repository(owner:$owner,name:$name){issueTypes(first:50){nodes{name}}}}' > "$tmp/types" \
+    || die "the call gh api graphql for the issue types failed. Nothing was written."
+  have=$(jq -r '.data.repository.issueTypes.nodes[].name' "$tmp/types") \
+    || die "jq could not read the issue types that gh api graphql gave. Nothing was written."
+  for t in $need; do
+    grep -qxF "$t" <<< "$have" || die "the issue type $t does not exist, and this run needs it." \
+      "The types are: ${have//$'\n'/, }. Add one in the organisation's settings, under Planning, Issue types. Nothing was written."
+  done
+fi
 
 updates=0 same=0 labels=0 epic=""
 while read -r what num f i; do

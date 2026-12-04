@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs before Claude runs a shell command with the Bash tool. It refuses a command that holds
 # gh issue create (or gh issue new). No agent files an issue by hand. An issue is written as a
-# file in issues/ in a pull request. A job on GitHub will file it once that job is built;
-# issues/README.md says where that stands.
+# file in issues/ in a pull request. After a merge to main, a job on GitHub files it;
+# issues/README.md says how.
 #
 # The rule is one pattern, not a parser. The quotes ' " ` and backslashes are taken out, and
 # each run of blank space becomes one space. The text is refused when it holds the word gh
@@ -48,7 +48,7 @@ for raw in "$cmd" "${cmd//$'\\\n'/}"; do
   esac
   if [[ $text =~ $pattern ]]; then
     echo "issue-guard: this command holds gh issue create or new, even if only as words in text." >&2
-    echo "To mention them, put the text in a file and pass the file (git commit -F FILE). To file an issue, write it as a file in issues/ in a pull request. A job on GitHub will file it once that job is built; issues/README.md says where that stands." >&2
+    echo "To mention them, put the text in a file and pass the file (git commit -F FILE). To file an issue, write it as a file in issues/ in a pull request. After a merge to main, a job on GitHub files it; issues/README.md says how." >&2
     exit 2
   fi
 done
