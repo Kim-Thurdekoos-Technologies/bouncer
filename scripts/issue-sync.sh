@@ -270,9 +270,10 @@ if [ -z "$no_status" ]; then
         # shellcheck disable=SC2016 # The backticks are Markdown.
         printf -- '- Commit `%s` on `main` finishes this slice.%s\n' "$hash" "$end"
       fi
-      while read -r n; do
+      head -n 5 "$tmp/prs.of" | while read -r n; do
         printf -- '- Pull request #%s is open.\n' "$n"
-      done < "$tmp/prs.of"
+      done
+      if [ "$k" -gt 5 ]; then echo "- And $((k - 5)) more open pull requests."; fi
       if [ -z "$hash$no_close" ] && [ "$k" = 0 ]; then echo "- No open pull request names this slice."; fi
       # shellcheck disable=SC2016 # The backticks are Markdown.
       if [ -n "$no_close" ]; then echo '- The commits on `main` were not read in this run.'; fi
