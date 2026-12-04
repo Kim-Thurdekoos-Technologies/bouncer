@@ -1,18 +1,29 @@
 name: issues
 
-# Files the issue files in issues/ as issues on GitHub. It runs after a merge to main that
-# changes issues/ or the two scripts. It also runs when an issue is opened, edited, reopened or
-# loses a label, so that an open issue with no file gets its label in that run and not at the
-# next merge. Every such run is the full run of scripts/issue-sync.sh, as after a merge. The
-# header of that script says what a run does with each issue.
-# The script checks the form first and writes nothing when the check fails. Started by hand, it
-# only prints what it would do, unless dry_run is switched off.
-# Its own edits and labels start no run. GitHub starts no workflow for an event that a job
-# makes with its own GITHUB_TOKEN.
+# Files the issue files in issues/ as issues on GitHub, closes the issue of a slice whose
+# "Closes-slice:" line has reached main, and keeps one status comment on each slice's issue.
+# Every run is the full run of scripts/issue-sync.sh. The header of that script says what a
+# run does with each issue. A run starts:
+# - after every push to main. A merge that changes no issue file can still close an issue, so
+#   there is no paths filter.
+# - when a pull request is opened, reopened, pushed to or closed, on any base, so that the
+#   status comment follows the open pull requests. A stacked pull request counts too.
+# - when an issue is opened, edited, reopened or loses a label, so that an open issue with no
+#   file gets its label in that run and not at the next merge.
+# - by hand. Then it only prints what it would do, unless dry_run is switched off.
+# Why the rest is as it is:
+# - pull-requests: read lets the script list the open pull requests and their commits.
+# - The checkout takes main and its whole history. The script looks for the closing lines in
+#   the commits of origin/main, and a shallow copy does not hold them. On a pull request the
+#   default checkout is the pull request's own merge commit. Taking main means that only
+#   main's scripts and issue files run with the right to write issues.
+# Its own edits, labels and comments start no run. GitHub starts no workflow for an event that
+# a job makes with its own GITHUB_TOKEN.
 on:
   push:
     branches: [main]
-    paths: ["issues/**", "scripts/issue-sync.sh", "scripts/issue-check.sh"]
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -25,14 +36,29 @@ on:
 permissions:
   contents: read
   issues: write
+  pull-requests: read
 
-# One run at a time, and a run that has started is never cut off half way.
+# One run that writes at a time, and a run that has started is never cut off half way. GitHub
+# keeps one waiting run in a group and cancels an older waiting one. Each run is a full run, so
+# the newest one does the work of the one it replaced. A run that writes nothing (the job is
+# skipped, or it is a dry run) gets a group of its own, so that it never replaces one that
+# writes. Keep this test the same as the job's "if" below.
 concurrency:
-  group: issues
+  group: >-
+    ${{ ((github.event_name == 'workflow_dispatch'
+          && (github.ref != 'refs/heads/main' || inputs.dry_run))
+        || github.actor == 'dependabot[bot]')
+      && format('issues-no-write-{0}', github.run_id) || 'issues' }}
   cancel-in-progress: false
 
 jobs:
   file:
+    # A run started by hand on a branch other than main does nothing.
+    # A pull request from Dependabot starts no job: GitHub gives such a run a read-only token,
+    # so every write would fail.
+    if: >-
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+      && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     env:
@@ -41,6 +67,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
+          fetch-depth: 0
           persist-credentials: false
       - name: The gh here knows the flags the script uses
         run: |
