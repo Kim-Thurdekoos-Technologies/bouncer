@@ -15,3 +15,4 @@ The status is one of:
 | Record | Status |
 |---|---|
 | [0001 The foundation](0001-foundation.md) | Proposed |
+| [0002 The judge repository](0002-judge-repository.md) | Proposed |
