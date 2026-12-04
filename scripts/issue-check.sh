@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Checks the form of the issue files in issues/. Each epic has a folder there, with epic.md and
 # its slices, named 01-<slug>.md, 02-<slug>.md and so on. README.md, and any path part that
-# starts with "_", is skipped. Any other name is a problem.
+# starts with "_", is skipped, and so is a file named .DS_Store. Any other name is a problem.
+# Two slices of one epic may not have the same number. Gaps in the numbers are allowed.
 #
 #   scripts/issue-check.sh [DIR]   check DIR, which defaults to issues/ at the top of the repository
 #
 # It reports every problem in one run, one line each, as "path:line: what is wrong" (a folder
 # has no line), then "issue-check: PASS  N files" or "issue-check: FAIL  N problems". A file or
-# folder it cannot read, and a symbolic link, is a problem. With no DIR and no issues/ folder it
+# folder it cannot read, a symbolic link, and a control character in a file are problems. A
+# problem line never holds a control character. With no DIR and no issues/ folder it
 # says so and passes. A DIR that was named and is not a folder fails. The result depends on the
 # files alone, in the C locale. It needs only bash (3.2 will do) and POSIX awk, sed and grep.
 #
@@ -18,6 +20,8 @@ export LC_ALL=C
 MAX_TITLE=70
 MAX_SLICE_WORDS=150
 MAX_EPIC_WORDS=200
+MAX_SLICE_BYTES=1500
+MAX_EPIC_BYTES=2000
 MAX_SLICES=10
 MAX_EPICS=2
 SLICE_HEADINGS="Outcome|Done when|Not in this slice|Read first"
@@ -26,6 +30,7 @@ PARAGRAPHS="Outcome:30|Decision:40"
 SLICE_LISTS="Done when:1:5|Not in this slice:1:3|Read first:1:5"
 EPIC_LISTS="Done when:3:6|Not in this epic:1:5|Open questions for Mia:1:3"
 NAME='[a-z0-9][a-z0-9-]*'
+SKIPPED=.DS_Store
 
 usage() { echo "usage: scripts/issue-check.sh [DIR]   DIR defaults to issues/ at the top" >&2; exit 64; }
 case "$#:${1:-}" in
@@ -33,18 +38,20 @@ case "$#:${1:-}" in
   1:[!-]*) dir=$1; while [ "${dir%/}" != "$dir" ]; do dir=${dir%/}; done ;;
   *) usage ;;
 esac
-if [ ! -d "$dir" ] && [ "$#" = 0 ]; then
+fail() { printf '%s\n' "$dir: $1" "issue-check: FAIL  1 problems"; exit 1; }
+if [ "$#" = 0 ] && [ -L "$dir" ]; then
+  fail "a symbolic link is not allowed here"
+elif [ "$#" = 0 ] && [ ! -e "$dir" ]; then
   echo "no issues/ folder, nothing to check"
   exit 0
 elif [ ! -d "$dir" ]; then
-  printf '%s\n' "$dir: there is no folder of that name" "issue-check: FAIL  1 problems"
-  exit 1
+  fail "there is no folder of that name"
 fi
 
-problems=0 files=0 epics=0 bad="" titles=""
+problems=0 files=0 epics=0 bad="" titles="" numbers=""
 say() {
   [ -n "$1" ] || return 0
-  printf '%s\n' "$1"
+  printf '%s\n' "$1" | tr '\001-\010\013-\037\177' '?'
   problems=$((problems + $(printf '%s\n' "$1" | wc -l)))
 }
 
@@ -53,7 +60,7 @@ say() {
 rules='
 function problem(l, s) { printf "%s:%d: %s\n", file, l, s }
 function end_item() {
-  if (cur == ticks && items > 0 && item !~ /`[^`]+`/)
+  if (cur == ticks && items > 0 && item !~ /`[^`]*[^` \t][^`]*`/)
     problem(il, "a \"" cur "\" item names no test, command or check in backticks")
 }
 function close_section() {
@@ -73,6 +80,8 @@ BEGIN {
   n = split(lists, a, "|"); for (i = 1; i <= n; i++) { split(a[i], b, ":"); lo[b[1]] = b[2]; hi[b[1]] = b[3] }
   p = 1; cur = ""
 }
+!ctl && /[\001-\010\013-\037\177]/ { ctl = 1; problem(NR, "a control character is not allowed") }
+{ bytes += length($0) + 1 }
 NR == 1 {
   if ($0 !~ /^#( |$)/) { problem(1, "line 1 is not a title of the form \"# Title\""); next }
   t = substr($0, 3); sub(/[ \t]+$/, "", t)
@@ -82,7 +91,7 @@ NR == 1 {
   if (t ~ /\.$/) problem(1, "the title ends with a full stop")
   next
 }
-/^(```|~~~)/ { problem(NR, "a code fence is not allowed") }
+/^[ \t]*(```|~~~)/ { problem(NR, "a code fence is not allowed") }
 /^#+([ \t]|$)/ {
   close_section(); hl = NR
   if (p <= nh && $0 == "## " want[p]) { cur = want[p]; p++; next }
@@ -97,7 +106,7 @@ NF == 0 { blank = 1; next }
   else if (cur in para) {
     if (blank) pars++
     words += NF
-    if (cur == "Outcome" && /^[ \t]*([-*+]|[0-9]+[.)])[ \t]/) problem(NR, "\"Outcome\" holds a list item")
+    if (/^[ \t]*([-*+]|[0-9]+[.)])[ \t]/) problem(NR, "\"" cur "\" holds a list item")
   } else if (cur in lo) {
     if (/^- /) { end_item(); items++; item = $0; il = NR }
     else if (/^  / && items > 0) item = item " " $0
@@ -110,6 +119,7 @@ END {
   close_section()
   for (; p <= nh; p++) problem(NR ? NR : 1, "the heading \"## " want[p] "\" is missing")
   if (total > maxwords) problem(1, "the file has " total " words, the limit is " maxwords)
+  if (bytes > maxbytes) problem(1, "the file has " bytes " bytes, the limit is " maxbytes)
 }'
 
 # check FILE AWK-SETTINGS...: the rules of one file. epic FILE and slice FILE give the settings.
@@ -127,10 +137,11 @@ check() {
   [ -z "$t" ] || titles="$titles$t	$f
 "
 }
-epic() { check "$1" -v heads="$EPIC_HEADINGS" -v lists="$EPIC_LISTS" -v maxwords="$MAX_EPIC_WORDS"; }
-slice() { check "$1" -v heads="$SLICE_HEADINGS" -v lists="$SLICE_LISTS" -v maxwords="$MAX_SLICE_WORDS" -v ticks="Done when"; }
+epic() { check "$1" -v heads="$EPIC_HEADINGS" -v lists="$EPIC_LISTS" -v maxwords="$MAX_EPIC_WORDS" -v maxbytes="$MAX_EPIC_BYTES"; }
+slice() { check "$1" -v heads="$SLICE_HEADINGS" -v lists="$SLICE_LISTS" -v maxwords="$MAX_SLICE_WORDS" -v maxbytes="$MAX_SLICE_BYTES" \
+  -v ticks="Done when"; }
 
-list=$(find -H "$dir" -mindepth 1 -maxdepth 2 -name '_*' -prune -o -print) \
+list=$(find -H "$dir" -mindepth 1 -maxdepth 2 \( -name '_*' -o -name "$SKIPPED" -type f \) -prune -o -print) \
   || say "$dir: a folder in it cannot be listed"
 while IFS= read -r path; do
   rel=${path#"$dir"/}
@@ -150,6 +161,8 @@ while IFS= read -r path; do
     epic "$path"
   elif [ "$rel" != "$top" ] && [ -f "$path" ] && [[ $name =~ ^[0-9][0-9]-$NAME\.md$ ]]; then
     slice "$path"
+    case "$numbers|" in *"|$top/${name%%-*}|"*) say "$path: another slice of this epic has the number ${name%%-*}" ;; esac
+    numbers="$numbers|$top/${name%%-*}"
   else
     say "$path: the name is not expected here"
     [ "$rel" != "$top" ] || bad="$bad|$top"
