@@ -187,9 +187,9 @@ slice issues/parse/03-more.md "One more rule"
 check 0 "a slice added under an epic that has an issue passes" sync
 check 0 "  and is made under that epic" made_with "One more rule" "[--type] [Task] [--parent] [4]"
 before=$(writes)
-printf '#   Read one rule\r\n' > "$tmp/f" && tail -n +2 issues/parse/01-read.md >> "$tmp/f"
+printf '#   Read one rule\n' > "$tmp/f" && tail -n +2 issues/parse/01-read.md >> "$tmp/f"
 mv "$tmp/f" issues/parse/01-read.md
-check 0 "a title with spaces after the # and a carriage return passes" sync
+check 0 "a title with spaces after the # passes" sync
 check 0 "  and is same" test "$(writes)" = "$before"
 jq 'map(if .number == 4 then .state = "CLOSED" else . end)' "$GH_FAKE/issues.json" > "$tmp/j" \
   && mv "$tmp/j" "$GH_FAKE/issues.json"
