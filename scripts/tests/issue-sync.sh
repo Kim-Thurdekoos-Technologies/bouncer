@@ -228,6 +228,11 @@ $(foot 01-read.md)" 'map(if .number == 2 then .body = $b else . end)' "$GH_FAKE/
 check 0 "a body changed by hand passes" sync
 says "update  #2  issues/parse/01-read.md"
 check 0 "  and the file's text is written back" test "$(issue 2 .body)" = "$was"
+jq 'map(if .number == 2 then .body = "Changed by hand." | .title = "New by hand" else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "a body that lost its last line and a new title pass" sync
+says "create  issues/parse/01-read.md"
+says "label   #2  no-file"
 
 echo "the label"
 fresh
