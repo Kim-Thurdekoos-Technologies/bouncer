@@ -1,0 +1,50 @@
+name: issues
+
+# Files the issue files in issues/ as issues on GitHub, after a merge to main. The script
+# checks the form first and writes nothing when the check fails. Started by hand, it only
+# prints what it would do, unless dry_run is switched off.
+on:
+  push:
+    branches: [main]
+    paths: ["issues/**", "scripts/issue-sync.sh", "scripts/issue-check.sh"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print what would be done and write nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+# One run at a time, and a run that has started is never cut off half way.
+concurrency:
+  group: issues
+  cancel-in-progress: false
+
+jobs:
+  file:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The gh here knows the flags the script uses
+        run: |
+          gh --version
+          gh issue create --help | grep -q -- --parent
+          gh issue create --help | grep -q -- --type
+      - name: File the issues
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            scripts/issue-sync.sh --dry-run
+          else
+            scripts/issue-sync.sh
+          fi
