@@ -19,13 +19,11 @@ is open: the issue belongs to the file by its path, and the job refuses to run.
 
 **The job.** `.github/workflows/issues.yml` runs on a merge to `main` that changes `issues/`,
 or by hand with `dry_run`. It also runs when an issue is opened, edited, reopened or loses a
-label. The run that such an event starts gives an open issue with no file the label `no-file`.
-It overwrites an edit that keeps the last line of the body. An edit that takes the last line away
-is not undone: the issue then belongs to no file, and its file has no issue. If that issue is open
-and still has the title of the file, the run refuses, and so does every run after it. The message
-says the way out: close that issue on GitHub, and the next run files a new one. In every other
-case the run files a new issue for the file. An open issue that lost its last line gets the label.
-A closed one is left as it is. The check is a step of the checks (`scripts/ci.sh`).
+label. Such a run gives an open issue with no file the label `no-file`, and it overwrites an edit
+that keeps the last line of the body. Never take that last line away or change it: it is how the
+job finds the issue of a file, and such an edit is not undone. The run may then refuse, and so
+may every run after it. The header of `scripts/issue-sync.sh` says what a run does with each
+issue. The check is a step of the checks (`scripts/ci.sh`).
 
 ## The form
 

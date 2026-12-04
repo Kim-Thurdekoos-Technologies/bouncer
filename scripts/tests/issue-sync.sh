@@ -228,6 +228,12 @@ $(foot 01-read.md)" 'map(if .number == 2 then .body = $b else . end)' "$GH_FAKE/
 check 0 "a body changed by hand passes" sync
 says "update  #2  issues/parse/01-read.md"
 check 0 "  and the file's text is written back" test "$(issue 2 .body)" = "$was"
+jq 'map(if .number == 2 then .body = "Changed by hand." else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+: > "$GH_FAKE/log"
+check 1 "an open issue that lost its last line and kept the file's title refuses" sync
+says "issues/parse/01-read.md has no issue, and its title is that of open issue #2."
+check 0 "  and nothing was written" test "$(writes)" = 0
 jq 'map(if .number == 2 then .body = "Changed by hand." | .title = "New by hand" else . end)' \
   "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
 : > "$GH_FAKE/log"
@@ -238,7 +244,9 @@ check 0 "  and #2 keeps the hand-made text" \
   test "$(issue 2 .title)|$(issue 2 .body)" = "New by hand|Changed by hand."
 check 0 "  and three calls write: the new issue, the label made and the label put on #2" \
   test "$(writes)" = 3
-check 0 "  and the new issue is a task under the epic" made_with "Read one rule" "[--type] [Task] [--parent] [1]"
+check 0 "  and the new issue is a task under the epic" \
+  made_with "Read one rule" "[--type] [Task] [--parent] [1]"
+# The stand-in gave number 10 to the issue that the step before filed for 01-read.md.
 jq 'map(if .number == 10 then .body = "Changed by hand." | .state = "CLOSED" else . end)' \
   "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
 : > "$GH_FAKE/log"
