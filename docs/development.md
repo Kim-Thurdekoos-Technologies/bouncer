@@ -349,6 +349,10 @@ Set on GitHub, as the planning session read it there on 4 December 2026 (UTC):
 - **Actions.** The repository runs only GitHub's own actions, `taiki-e/install-action` and
   `Swatinem/rust-cache`, each pinned by hash.
 
+The token in the sandbox can read runs and issues since 4 December 2026 (record 0003). To
+read the verdict from the sandbox, `gh run list` gives the id of the run, and `gh run view
+<id> --json jobs` shows `judge / verdict` and its result. `gh pr checks` is still refused.
+
 Still to do by hand:
 
 1. **Automatic review of pull requests by Claude.** There are two ways, and the choice is
