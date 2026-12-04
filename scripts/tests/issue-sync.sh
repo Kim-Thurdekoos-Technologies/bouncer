@@ -14,8 +14,11 @@ export GH_FAKE="$tmp/gh"
 mkdir -p "$tmp/bin" "$GH_FAKE"
 cat > "$tmp/bin/gh" << 'EOF'
 #!/usr/bin/env bash
-{ printf 'gh'; printf ' [%s]' "$@" | tr '\n' ' '; echo; } >> "$GH_FAKE/log"
-what="$1 $2" num=${3:-} j="$GH_FAKE/issues.json"
+# Every call goes to log, which a section may empty, and to all, which is never emptied.
+line=$({ printf 'gh'; printf ' [%s]' "$@" | tr '\n' ' '; echo; })
+echo "$line" >> "$GH_FAKE/log"
+echo "$line" >> "$GH_FAKE/all"
+what="$1 $2" num=${3:-} j="$GH_FAKE/issues.json" all="" limit=30 force=""
 # A call that holds the text in the file fail, when there is one, fails.
 [ ! -s "$GH_FAKE/fail" ] || [[ "$*" != *"$(cat "$GH_FAKE/fail")"* ]] || exit 1
 put() { jq "$@" "$j" > "$j.new" && mv "$j.new" "$j"; }
@@ -27,24 +30,33 @@ while [ $# -gt 0 ]; do
     --parent) [ -n "$2" ] || { echo "the stand-in for gh refuses an empty --parent" >&2; exit 1; } ;;
     --body-file) body=$(cat "$2") ;;
     --add-label) label=$2 ;;
+    --state) [ "$2" != all ] || all=1 ;;
+    --limit) limit=$2 ;;
+    --force) force=1 ;;
   esac
   shift
 done
 case "$what" in
-  "issue list") cat "$j" ;;
+  "issue list")
+    jq --argjson n "$limit" --arg all "$all" \
+      '(if $all == "" then map(select(.state == "OPEN")) else . end) | .[:$n]' "$j"
+    ;;
   "issue create")
     num=$(jq 'map(.number) | (max // 0) + 1' "$j")
     put --argjson n "$num" '. + [{number: $n, title: "", body: "", state: "OPEN", labels: []}]'
-    field '.title = ($v | sub("\\s+$"; ""))' "$title"
+    field '.title = ($v | gsub("^\\s+|\\s+$"; ""))' "$title"
     field '.body = $v' "$body"
     if [ -e "$GH_FAKE/print" ]; then cat "$GH_FAKE/print"; else echo "https://example.invalid/issues/$num"; fi
     ;;
   "issue edit")
-    [ -z "${title:-}" ] || field '.title = ($v | sub("\\s+$"; ""))' "$title"
+    [ -z "${title:-}" ] || field '.title = ($v | gsub("^\\s+|\\s+$"; ""))' "$title"
     [ -z "${body:-}" ] || field '.body = $v' "$body"
     [ -z "${label:-}" ] || field '.labels += [{name: $v}]' "$label"
     ;;
-  "label create") ;;
+  "label create")
+    if [ -z "$force" ] && grep -qxF -- "$num" "$GH_FAKE/labels" 2> /dev/null; then exit 1; fi
+    echo "$num" >> "$GH_FAKE/labels"
+    ;;
   *) echo "the stand-in for gh does not know: $what" >&2; exit 1 ;;
 esac
 EOF
@@ -112,8 +124,13 @@ says "#7 #9"
 check 0 "  and nothing was written" test "$(writes)" = 0
 made_up
 slice issues/parse/02-write.md "Old work"
-check 1 "a new file with the title of an open issue refuses" sync
-says "#1. Close or rename that issue, or put back the last line of its body."
+check 0 "a new file with the title of one open issue with no file takes it" sync --dry-run
+says "would update  #1  issues/parse/02-write.md"
+check 0 "  and does not label it" test "$(grep -c '^would label' "$tmp/out")" = 0
+jq '. + [{number: 8, title: "Old work", body: "", state: "OPEN", labels: []}]' "$GH_FAKE/issues.json" \
+  > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 1 "two open issues with the title of a new file refuse" sync
+says "#1 #8. Rename one of the issues on GitHub."
 check 0 "  and nothing was written" test "$(writes)" = 0
 slice issues/parse/02-write.md "Done work"
 check 0 "the title of a closed issue does not refuse" sync --dry-run
@@ -169,18 +186,40 @@ check 0 "  and is same, as GitHub keeps it without the space" test "$(writes)" =
 slice issues/parse/03-more.md "One more rule"
 check 0 "a slice added under an epic that has an issue passes" sync
 check 0 "  and is made under that epic" made_with "One more rule" "[--type] [Task] [--parent] [4]"
+before=$(writes)
+printf '#   Read one rule\r\n' > "$tmp/f" && tail -n +2 issues/parse/01-read.md >> "$tmp/f"
+mv "$tmp/f" issues/parse/01-read.md
+check 0 "a title with spaces after the # and a carriage return passes" sync
+check 0 "  and is same" test "$(writes)" = "$before"
+jq 'map(if .number == 4 then .state = "CLOSED" else . end)' "$GH_FAKE/issues.json" > "$tmp/j" \
+  && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "a closed issue still belongs to its file" sync
+check 0 "  so nothing is written" test "$(writes)" = "$before"
+mv issues/parse/02-write.md issues/parse/04-write.md
+check 0 "a renamed file passes" sync
+says "update  #6  issues/parse/04-write.md"
+check 0 "  and only its issue is updated, with nothing made and nothing labelled" \
+  test "$(writes)" = "$((before + 1))"
+check 0 "  and its last line names the new path" test "$(issue 6 .body | tail -n 1)" = "$(foot 04-write.md)"
+jq 'map(if .number == 7 then .body = "Words." else . end)' "$GH_FAKE/issues.json" > "$tmp/j" \
+  && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "an issue whose last line was taken out by hand passes" sync
+says "update  #7  issues/parse/03-more.md"
+check 0 "  and gets its last line back" test "$(issue 7 .body | tail -n 1)" = "$(foot 03-more.md)"
 
 echo "the label"
 fresh
 jq -n --arg a "$(foot 09-gone.md)" --arg b "$(foot 01-read.md)" \
   '[{number: 1, title: "Gone", body: $a, state: "OPEN", labels: []},
-  {number: 2, title: "After", body: ($b + "\nMore."), state: "OPEN", labels: []}]' > "$GH_FAKE/issues.json"
+  {number: 2, title: "After", body: ($b + "\nMore."), state: "OPEN", labels: []},
+  {number: 3, title: "Empty", body: ($a | sub("issues/parse/09-gone.md"; "")), state: "OPEN", labels: []}]' \
+  > "$GH_FAKE/issues.json"
 : > "$GH_FAKE/log"
-check 0 "a run with two issues to label passes" sync
-check 0 "the one whose file is gone and the one with text after the last line get it" \
-  test "$(sed -n 's/.*\[edit\] \[\([0-9]*\)\] \[--add-label\].*/\1/p' "$GH_FAKE/log" | tr '\n' ' ')" = "1 2 "
+check 0 "a run with three issues to label, and a label that exists, passes" sync
+check 0 "the one whose file is gone, the one with text after the last line and the one with no path get it" \
+  test "$(sed -n 's/.*\[edit\] \[\([0-9]*\)\] \[--add-label\].*/\1/p' "$GH_FAKE/log" | tr '\n' ' ')" = "1 2 3 "
 check 0 "the label is made once, before the first is labelled" \
-  test "$(grep -o -E 'label\] \[create|add-label' "$GH_FAKE/log" | tr '\n' ' ')" = "label] [create add-label add-label "
+  test "$(grep -o -E 'label\] \[create|add-label' "$GH_FAKE/log" | tr '\n' ' ')" = "label] [create add-label add-label add-label "
 
 echo "how many it creates"
 echo '[]' > "$GH_FAKE/issues.json"
@@ -189,8 +228,11 @@ fresh
 for n in 03 04 05 06 07 08 09 10; do slice "issues/parse/$n-s.md" "Slice $n"; done
 mkdir issues/more
 epic issues/more/epic.md "More rules"
-check 0 "12 new files pass: the check bounds how many there are" sync
-check 0 "  and 12 issues were made" test "$(jq length "$GH_FAKE/issues.json")" = 12
+slice issues/more/01-more.md "More one"
+check 0 "13 new files in two epics pass: the check bounds how many there are" sync
+check 0 "  and 13 issues were made" test "$(jq length "$GH_FAKE/issues.json")" = 13
+check 0 "  each slice under its own epic" test "$(sed -n 's/.*\[Task\] \[--parent\] \[\([0-9]*\)\].*/\1/p' \
+  "$GH_FAKE/log" | uniq -c | awk '{ printf "%s:%s ", $1, $2 }')" = "1:1 10:3 "
 
 echo "when gh fails"
 echo '[]' > "$GH_FAKE/issues.json"
@@ -218,6 +260,6 @@ check 1 "with no jq it refuses" env PATH="$tmp/nojq" "$(command -v bash)" script
 says "jq is not installed"
 
 check 1 "nothing is ever closed, reopened, deleted, commented or unlabelled" \
-  grep -E '\[(close|reopen|delete|comment|--remove-label)\]' "$GH_FAKE/log"
+  grep -E '\[(close|reopen|delete|comment|--remove-label)\]' "$GH_FAKE/all"
 
 finish issue-sync
