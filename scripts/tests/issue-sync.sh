@@ -20,7 +20,7 @@ cat > "$tmp/bin/gh" << 'EOF'
 line=$({ printf 'gh'; printf ' [%s]' "$@" | tr '\n' ' '; echo; })
 echo "$line" >> "$GH_FAKE/log"
 echo "$line" >> "$GH_FAKE/all"
-what="$1 $2" num=${3:-} j="$GH_FAKE/issues.json" all="" limit=30 force=""
+what="$1 $2" num=${3:-} path=${4:-} j="$GH_FAKE/issues.json" all="" limit=30 force=""
 # A call that holds the text in the file fail, when there is one, fails.
 [ ! -s "$GH_FAKE/fail" ] || [[ "$*" != *"$(cat "$GH_FAKE/fail")"* ]] || exit 1
 put() { jq "$@" "$j" > "$j.new" && mv "$j.new" "$j"; }
@@ -31,6 +31,7 @@ while [ $# -gt 0 ]; do
     --title) title=$2 ;;
     --parent) [ -n "$2" ] || { echo "the stand-in for gh refuses an empty --parent" >&2; exit 1; } ;;
     --body-file) body=$(cat "$2") ;;
+    -F) [[ "$2" != body=@* ]] || body=$(cat "${2#body=@}") ;;
     --add-label) label=$2 ;;
     --reason) reason=$2 ;;
     --state) [ "$2" != all ] || all=1 ;;
@@ -43,7 +44,19 @@ case "$what" in
   "issue list")
     jq --argjson n "$limit" --arg all "$all" \
       '(if $all == "" then map(select(.state == "OPEN")) else . end) | .[:$n]
-      | map(.stateReason = (.stateReason // ""))' "$j"
+      | map(.stateReason = (.stateReason // "") | .comments = (.comments // []))' "$j"
+    ;;
+  "pr list")
+    [ -e "$GH_FAKE/prs.json" ] || exit 1
+    jq --argjson n "$limit" '.[:$n]?' "$GH_FAKE/prs.json" 2> /dev/null || cat "$GH_FAKE/prs.json"
+    ;;
+  "issue comment")
+    id=$(($(cat "$GH_FAKE/id" 2> /dev/null || echo 100) + 1)) && echo "$id" > "$GH_FAKE/id"
+    field ".comments = ((.comments // []) + [{body: \$v, url: \"https://example.invalid/issues/\(.number)#issuecomment-$id\"}])" "$body"
+    ;;
+  "api -X")
+    id=${path##*/} && grep -qF "#issuecomment-$id\"" "$j" || exit 1
+    put --arg id "#issuecomment-$id" --arg v "$body" 'map(.comments |= ((. // []) | map(if (.url | endswith($id)) then .body = $v else . end)))'
     ;;
   "issue create")
     num=$(jq 'map(.number) | (max // 0) + 1' "$j")
@@ -76,7 +89,7 @@ export PATH="$tmp/bin:$PATH"
 printf '%s\n' Task Epic Bug > "$GH_FAKE/types"
 
 sync() { scripts/issue-sync.sh "$@"; }
-writes() { grep -v -c -e '\[issue\] \[list\]' -e '\[api\] \[graphql\]' "$GH_FAKE/log"; }
+writes() { grep -v -c -e '\[issue\] \[list\]' -e '\[pr\] \[list\]' -e '\[api\] \[graphql\]' "$GH_FAKE/log"; }
 calls() { grep -c . "$GH_FAKE/log"; }
 # made_with TITLE TEXT: the call that made the issue TITLE holds TEXT.
 made_with() { grep -F "[create] [--title] [$1]" "$GH_FAKE/log" | grep -qF -- "$2"; }
@@ -338,18 +351,18 @@ start
 printf 'Read one rule\n\nCloses-slice: issues/parse/01-read.md\n' | say
 check 0 "--dry-run with a commit that closes a slice passes" sync --dry-run
 says "would close   #2  issues/parse/01-read.md  (commit $(git rev-parse --short=12 HEAD))"
-says "issue-sync: would create 0, update 0, label 0, close 1, same 3"
+says "issue-sync: would create 0, update 0, label 0, close 1, status not read, same 3"
 check 0 "  and writes nothing" test "$(writes)" = 0
 check 0 "the run passes" sync
 says "close   #2  issues/parse/01-read.md  (commit $(git rev-parse --short=12 HEAD))"
-says "issue-sync: create 0, update 0, label 0, close 1, same 3"
+says "issue-sync: create 0, update 0, label 0, close 1, status not read, same 3"
 check 0 "  and closes the issue with one call, and writes nothing else" \
   test "$(grep -x -F 'gh [issue] [close] [2] [--reason] [completed]' "$GH_FAKE/log")|$(writes)" \
   = "gh [issue] [close] [2] [--reason] [completed]|1"
 check 0 "  so the issue is closed" test "$(issue 2 .state)" = CLOSED
 : > "$GH_FAKE/log"
 check 0 "a second run passes" sync
-says "close 0, same 3"
+says "close 0, status not read, same 3"
 check 0 "  and makes no call that writes" test "$(writes)" = 0
 start
 printf 'Read one rule\n\nSome words.\nCloses-slice: issues/parse/01-read.md\nMore words.\n\nCo-Authored-By: x\n' | say
@@ -391,7 +404,7 @@ printf 'Read\n\nCloses-slice: issues/parse/01-read.md\n' | say
 reason 2 REOPENED
 check 0 "an issue a person reopened passes" sync
 says "kept    #2  issues/parse/01-read.md  reopened by a person, and a person closes it"
-says "close 0, same 3"
+says "close 0, status not read, same 3"
 check 0 "  and is not closed" test "$(closed)" = ""
 reason 2 reopened
 check 0 "  also when the reason is written in small letters" sync
@@ -434,7 +447,7 @@ for where in shallow plain empty; do
   check 0 "in a folder where git cannot tell ($where), the run passes" \
     env GIT_CEILING_DIRECTORIES="$tmp" "$tmp/$where/scripts/issue-sync.sh"
   says "closes not looked at:"
-  says "issue-sync: create 0, update 0, label 0, close not read, same 3"
+  says "issue-sync: create 0, update 0, label 0, close not read, status not read, same 3"
   check 0 "  and closes nothing" test "$(closed)" = ""
 done
 start
@@ -446,7 +459,177 @@ check 0 "  once" test "$(closed)" = "2 "
 # clone). Each has exactly this form.
 check 0 "the section calls close 8 times, each with --reason completed and nothing else" \
   test "$(grep -c -x -E 'gh \[issue\] \[close\] \[[0-9]+\] \[--reason\] \[completed\]' "$GH_FAKE/all")|$(grep -c -F '[close]' "$GH_FAKE/all")" = "8|8"
-check 1 "nothing is ever reopened, deleted, commented or unlabelled" \
-  grep -E '\[(reopen|delete|comment|--remove-label)\]' "$GH_FAKE/all"
+echo "the status comment"
+check 0 "the sections above make and edit no comment" test "$(grep -c -E '\[comment\]|\[PATCH\]' "$GH_FAKE/all")" = 0
+# The status comment, written out here by hand. want LINE...: its text with these list lines.
+M='<!-- issue-sync: status. The job keeps this comment. An edit made here is overwritten. -->'
+want() { printf '%s\n\n**Status**\n\n' "$M" && printf -- '- %s\n' "$@"; }
+R='Closes-slice: issues/parse/01-read.md'
+# begin: as start, and no pull request is open. pr N MESSAGE...: an open pull request N with
+# one commit for each message, oldest first. The first line of a message is its headline.
+begin() { start && echo '[]' > "$GH_FAKE/prs.json"; }
+pr() {
+  jq --argjson n "$1" '. + [{number: $n, commits: [$ARGS.positional[]
+    | {messageHeadline: (split("\n")[0]), messageBody: (split("\n")[1:] | join("\n"))}]}]' \
+    --args "${@:2}" < "$GH_FAKE/prs.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/prs.json"
+}
+text() { issue "$1" '.comments[0].body'; }
+# noted LINE...: a quiet run passes, and issue #2's first comment has these list lines.
+noted() { sync > /dev/null && test "$(text 2)" = "$(want "$@")"; }
+begin
+pr 4 "Work"$'\n\n'"$R"
+check 0 "a pull request that names a slice passes" sync
+says "status  #2  issues/parse/01-read.md"
+says "issue-sync: create 0, update 0, label 0, close 0, status 1, same 3"
+check 0 "  and makes one comment, on that slice's issue, with exactly this text, and writes nothing else" \
+  test "$(issue 2 '.comments | length')|$(text 2)|$(writes)" = "1|$(want 'Pull request #4 is open.')|1"
+: > "$GH_FAKE/log"
+check 0 "a second run passes" sync
+says "status 0, same 3"
+check 0 "  and makes no call that writes" test "$(writes)" = 0
+jq '(.[] | select(.number == 2) | .comments[0].body) |= (gsub("\n"; "\r\n") + "  \n")' "$GH_FAKE/issues.json" \
+  > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "a comment that differs only by carriage returns and blank space at the end is the same" sync
+check 0 "  and makes no call that writes" test "$(writes)" = 0
+id=$(issue 2 '.comments[0].url') && id=${id##*-}
+pr 9 "More"$'\n\n'"$R"
+check 0 "a new pull request passes" sync
+check 0 "  and edits the same comment with one PATCH call by its id, and makes no second comment" \
+  test "$(grep -c -F "[api] [-X] [PATCH] [repos/{owner}/{repo}/issues/comments/$id] [-F] [body=@" "$GH_FAKE/log")|$(writes)|$(issue 2 '.comments | length')" = "1|1|1"
+check 0 "  to this text" test "$(text 2)" = "$(want 'Pull request #4 is open.' 'Pull request #9 is open.')"
+echo '[]' > "$GH_FAKE/prs.json" && : > "$GH_FAKE/log"
+check 0 "with the pull requests gone and no commit, it says so in an edit, and comments nowhere else" \
+  test "$(noted 'No open pull request names this slice.' && writes)|$(issue 3 '.comments | length')" = "1|0"
+
+hidden='Pull request #4 is open. A note was given and not shown, because of its length or a character.'
+x120=$(printf '%0120d' 0)
+for note in "" "a" "$x120" "${x120}1" "Done: parts (a, b); x/y - z's." "a@b" "a #1" 'a `b`' "a <b>" \
+  "a [b](c)" "see https://example.com" "see www.example.com" " a" "a " "\$(touch $tmp/ran)"; do
+  begin
+  pr 4 "Work"$'\n\n'"$R"$'\nSlice-note: '"$note"
+  line=$hidden
+  case "$note" in "a" | "$x120" | Done*) line="Pull request #4 is open. Note: $note" ;; esac
+  check 0 "a note of ${#note} characters, $(printf '%q' "${note:0:30}"), gives: ${line:25:20}" noted "$line"
+done
+begin
+pr 4 "One"$'\n\n'"$R"$'\nSlice-note: Old' "Two"$'\n\nSlice-note: New\n' "Three"
+pr 5 "One"$'\n\n'"$R"$'\nSlice-note: Old' "Two"$'\n\nSlice-note: New @x'
+check 0 "the note of the newest commit that has one wins, also when it is not shown" \
+  noted "Pull request #4 is open. Note: New" "${hidden/\#4/#5}"
+begin
+pr 12 "W"$'\n\n'"$R" "V"$'\n\n'"$R"
+for n in 11 10 9 8; do pr "$n" "W"$'\n\n'"$R"; done
+check 0 "five pull requests are listed once each, the lowest number first" \
+  noted "Pull request #8 is open." "Pull request #9 is open." "Pull request #10 is open." \
+  "Pull request #11 is open." "Pull request #12 is open."
+pr 7 "W"$'\n\n'"$R"
+check 0 "with six, the five lowest are listed, then one line for the rest" \
+  noted "Pull request #7 is open." "Pull request #8 is open." "Pull request #9 is open." \
+  "Pull request #10 is open." "Pull request #11 is open." "And 1 more open pull requests."
+
+begin
+printf 'Read\n\n%s\n' "$R" | say
+pr 4 "W"$'\n\n'"$R"
+fin="Commit \`$(git rev-parse --short=12 HEAD)\` on \`main\` finishes this slice."
+check 0 "--dry-run with a commit on main that names the slice passes" sync --dry-run
+sed -n 's/^    //p' "$tmp/out" > "$tmp/dry"
+says "would status  #2  issues/parse/01-read.md"
+says "    - $fin The job closed this issue."
+says "would create 0, update 0, label 0, close 1, status 1, same 3"
+check 0 "  and writes nothing" test "$(writes)" = 0
+check 0 "the run closes the issue, and the comment says the job closed it" \
+  noted "$fin The job closed this issue." "Pull request #4 is open."
+check 0 "  which is the text that --dry-run printed" test "$(text 2)" = "$(cat "$tmp/dry")"
+begin
+printf 'Read\n\n%s\n' "$R" | say
+jq 'map(if .number == 2 then .state = "CLOSED" | .stateReason = "COMPLETED" else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "an issue that is closed already says the job closed it" noted "$fin The job closed this issue."
+begin
+printf 'Read\n\n%s\n' "$R" | say
+reason 2 REOPENED
+check 0 "an issue a person reopened says so" noted "$fin A person reopened this issue, and a person closes it."
+for prs in '[]' '[{"number": 4, "commits": [{"messageHeadline": "W", "messageBody": "Closes-slice: issues/parse/01-read.md"}]}]'; do
+  begin
+  echo "$prs" > "$GH_FAKE/prs.json"
+  top="- No open pull request names this slice."
+  [ "$prs" = '[]' ] || top="- Pull request #4 is open."
+  check 0 "in a shallow clone, with $(jq length <<< "$prs") pull requests, it says the commits were not read" \
+    test "$(env GIT_CEILING_DIRECTORIES="$tmp" "$tmp/shallow/scripts/issue-sync.sh" > /dev/null && text 2)" \
+    = "$(printf '%s\n\n**Status**\n\n%s\n- The commits on `main` were not read in this run.' "$M" "$top")"
+done
+
+for prs in fail full bad; do
+  begin
+  printf 'Read\n\n%s\n' "$R" | say
+  case "$prs" in
+    fail) rm "$GH_FAKE/prs.json" && why="the call gh pr list failed" ;;
+    full) jq -n '[range(1; 101) | {number: ., commits: []}]' > "$GH_FAKE/prs.json" \
+      && why="100 pull requests came back, the limit, so some may be missing" ;;
+    bad) echo 'not json' > "$GH_FAKE/prs.json" && why="jq could not read the list that gh pr list gave" ;;
+  esac
+  check 0 "when the pull requests cannot be read ($prs), the run passes" sync
+  says "statuses not written: $why."
+  says "close 1, status not read, same 3"
+  check 0 "  and it closes, and writes no status" test "$(closed)|$(writes)" = "2 |1"
+done
+
+begin
+pr 4 "W"$'\n\n'"$R"
+jq --arg m "$M" 'map(if .number == 2 then .comments = [{body: "Hi", url: "https://example.invalid/issues/2#issuecomment-5"},
+  {body: ($m + "\nold"), url: "https://example.invalid/issues/2#issuecomment-7"},
+  {body: ($m + "\r\nolder"), url: "https://example.invalid/issues/2#issuecomment-8"}] else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "with two comments that start with the marker, the run passes" sync
+says "marker  #2  has 1 other comment(s) with the marker. The job keeps the oldest up to date and deletes none."
+check 0 "  and edits only the oldest of them" \
+  test "$(grep -o 'issues/comments/[0-9]*' "$GH_FAKE/log")|$(writes)|$(issue 2 '.comments[1].body')" = "issues/comments/7|1|$(want 'Pull request #4 is open.')"
+begin
+pr 4 "W"$'\n\n'"$R"
+jq --arg m "$M" 'map(if .number == 2 then .comments = [{body: ($m + "\nold"), url: "https://example.invalid/issues/2#issuecomment-12a"}] else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 1 "a status comment whose id is not all digits stops the run" sync
+says "the url of the status comment of #2 does not end in a comment number, for issues/parse/01-read.md. Nothing was written."
+check 0 "  and nothing was written" test "$(writes)" = 0
+begin
+pr 4 "W"$'\n\n'"$R"$'\nCloses-slice: issues/parse/02-write.md'
+echo "comment 2" > "$GH_FAKE/fail"
+check 1 "a failing comment call stops the run" sync
+says "the call gh issue comment 2 failed, for issues/parse/01-read.md."
+check 0 "  at once" test "$(grep -c -F '[comment]' "$GH_FAKE/log")" = 1
+rm "$GH_FAKE/fail" && sync > /dev/null && pr 5 "W"$'\n\n'"$R"
+echo "PATCH" > "$GH_FAKE/fail"
+check 1 "a failing PATCH call stops the run" sync
+says "the call gh api PATCH for comment $(issue 2 '.comments[0].url | sub(".*-"; "")') failed, for issues/parse/01-read.md."
+rm "$GH_FAKE/fail"
+begin
+pr 4 "W"$'\n\nCloses-slice: issues/parse/epic.md'
+jq --arg m "$M" 'map(if .number == 1 then .comments = [{body: ($m + "\nold"), url: "https://example.invalid/issues/1#issuecomment-9"}] else . end)' \
+  "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "a pull request that names the epic, which has a stale status comment, writes nothing" \
+  test "$(sync > /dev/null && writes)" = 0
+begin
+echo '[]' > "$GH_FAKE/issues.json"
+pr 4 "W"$'\n\n'"$R"
+check 0 "an issue made in this run gets no comment in it" test "$(sync > /dev/null && grep -c -F '[comment]' "$GH_FAKE/log")" = 0
+check 0 "  and the next run makes it" noted "Pull request #4 is open."
+begin
+pr 4 "Bad"$'\n\n'"$(cat "$tmp/bad")"
+pr 5 "W"$'\n\n'"$R"$'\nSlice-note: "x" $(touch '"$tmp/ran"') `touch '"$tmp/ran"'`'
+check 0 "hostile message lines reach no comment" noted "${hidden/\#4/#5}"
+check 1 "  and ran nothing" test -e "$tmp/ran"
+begin
+pr 4 "W"$'\n\n'"$R"
+check 0 "--dry-run comments nowhere" test "$(sync --dry-run > /dev/null && writes)|$(issue 2 '.comments | length')" = "0|0"
+
+# Comments made above: 1 + 15 (notes) + 1 (newest) + 1 (five) + 3 (main) + 4 (shallow, #2 and #3)
+# + 1 (failed) + 2 (after it) + 1 (next run) + 1 (hostile). Edits: 1 (new pull request) + 1 (gone)
+# + 1 (six) + 1 (oldest) + 1 (failed).
+check 0 "the section makes 30 comments, each with --body-file, and 5 edits, each by PATCH" \
+  test "$(grep -c -x -E 'gh \[issue\] \[comment\] \[[0-9]+\] \[--body-file\] \[[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[comment]' "$GH_FAKE/all")|$(grep -c -x -E 'gh \[api\] \[-X\] \[PATCH\] \[repos/\{owner\}/\{repo\}/issues/comments/[0-9]+\] \[-F\] \[body=@[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[PATCH]' "$GH_FAKE/all")" \
+  = "30|30|5|5"
+check 1 "the epic never gets a comment" grep -E '\[comment\] \[1\]|comments/9\]' "$GH_FAKE/all"
+check 1 "nothing is ever reopened, deleted or unlabelled" \
+  grep -i -E '\[(reopen|delete|--remove-label)\]' "$GH_FAKE/all"
 
 finish issue-sync

@@ -295,7 +295,10 @@ each slice as a Task under its epic, and updates a title or a body that has chan
 line of each body names its file, and that line is how the script finds the issue again. An
 open issue that belongs to no file gets the label `no-file`. It closes a slice's issue when a
 commit that `HEAD` reaches has the line `Closes-slice: <path>`, as
-[issues/README.md](../issues/README.md) says. It never reopens or deletes an issue. The job `.github/workflows/issues.yml` runs it on GitHub after a merge to
+[issues/README.md](../issues/README.md) says. It keeps one status comment on each slice's issue,
+edited in place, that names that commit and the open pull requests that name the slice. When it
+cannot read the open pull requests, it writes no status and says so. It never reopens or deletes
+an issue or a comment. The job `.github/workflows/issues.yml` runs it on GitHub after a merge to
 `main` that changes `issues/`, so there is no `just` command for it. It first ran there on
 4 December 2026.
 An issue belongs to its file by the file's path, so a file whose issue is open is not renamed

@@ -25,15 +25,27 @@
 #      line that reads exactly "Closes-slice: <path of the slice file>". It does not close an
 #      issue that a person reopened, nor one this run created. When the clone is shallow or git
 #      cannot read the commits, it says that closes were not looked at, and goes on.
+#   8. It keeps one status comment on the issue of each slice, open or closed: the comment whose
+#      first line is MARK. It says which commit on main finishes the slice, and which open pull
+#      requests name it in a line "Closes-slice: <path>", each with its note from a line
+#      "Slice-note: <text>" when the note may be shown. It makes the comment when there is
+#      something to say, edits it in place when its text differs, and leaves it when it is the
+#      same. Any comment that starts with MARK counts, whoever wrote it. Whether to check the
+#      writer is not decided. With more than one, it keeps the oldest up to date. Epics, and
+#      issues this run created, get none. When the open pull requests cannot be read, it writes
+#      no status and says so. --dry-run prints the text it would write. The form of the comment
+#      is a proposal of the planning session, and Mia accepts it by merging.
 # The type and the parent are set only when an issue is created. When gh creates the issue and
 # then fails to set them, a later run does not repair that.
-# It closes only in step 7. It never reopens, deletes or comments, and never removes a label. It
-# prints one line for each file, each label and each close, then a summary. With no issues/ folder it does nothing.
+# It closes only in step 7 and comments only in step 8. It never reopens or deletes an issue or a
+# comment, and never removes a label. It prints one line for each file, each label, each close
+# and each status comment it writes, then a summary. With no issues/ folder it does nothing.
 #
 # Every call to gh goes through hub(), so that scripts/tests/issue-sync.sh can put a stand-in in
-# its place. A gh call that fails stops the run at once. Running it again is safe. On its first
-# run on GitHub, on 4 December 2026, gh created the epic and then failed: there was no type Epic.
-# The next run made the slices, but the epic kept no type. That is why it checks the types first.
+# its place. A gh call that fails stops the run at once, except gh pr list (step 8). Running it
+# again is safe. On its first run on GitHub, on 4 December 2026, gh created the epic and then
+# failed: there was no type Epic. The next run made the slices, but the epic kept no type. That is
+# why it checks the types first.
 #
 # It needs jq, and refuses when jq is not installed. gh only fetches the list as JSON, and jq
 # reads it, so the tests run the same jq program that runs on GitHub.
@@ -43,7 +55,12 @@ set -euo pipefail
 export LC_ALL=C
 
 MAX_ISSUES=1000
+MAX_PRS=100
 LABEL=no-file
+# The first line of the status comment of a slice's issue (step 8).
+MARK='<!-- issue-sync: status. The job keeps this comment. An edit made here is overwritten. -->'
+# A note is shown only when it is 1 to 120 of these characters and starts and ends with no space.
+NOTE="^[A-Za-z0-9.,:;()'/-]([A-Za-z0-9 .,:;()'/-]{0,118}[A-Za-z0-9.,:;()'/-])?$"
 
 die() {
   echo "issue-sync: $*" >&2
@@ -54,6 +71,12 @@ usage() {
   exit 64
 }
 hub() { gh "$@" < /dev/null; }
+# named LINE: true when LINE reads exactly "Closes-slice: <path>" and the path has the form of a
+# slice file, and then p is the path. Steps 7 and 8 both use it.
+named() {
+  p=${1#Closes-slice: }
+  [ "$p" != "$1" ] && [[ "$p" =~ ^issues/[a-z0-9][a-z0-9-]*/[0-9][0-9]-[a-z0-9][a-z0-9-]*\.md$ ]]
+}
 b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
 # The last line of each body is PRE, the path of the file, then POST.
 # shellcheck disable=SC2016 # The backticks are Markdown.
@@ -75,23 +98,43 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # One line for each issue: number, state, has the label, the path its last line names (or
-# nothing), the title and the compared body in base64, and the state reason.
+# nothing), the title and the compared body in base64, the state reason, and of the comments
+# whose first line is MARK: how many, and of the oldest its number (or "none") and its compared
+# text in base64. gh lists the comments oldest first.
 # shellcheck disable=SC2016 # This is jq, and each $ in it is jq's.
-hub issue list --state all --limit "$MAX_ISSUES" --json number,title,body,state,labels,stateReason > "$tmp/json" \
-  || die "the call gh issue list failed. Nothing was written."
-jq -r --arg label "$LABEL" --arg pre "$PRE" --arg post "$POST" '
+hub issue list --state all --limit "$MAX_ISSUES" --json number,title,body,state,labels,stateReason,comments \
+  > "$tmp/json" || die "the call gh issue list failed. Nothing was written."
+jq -r --arg label "$LABEL" --arg pre "$PRE" --arg post "$POST" --arg mark "$MARK" '
   .[] | ((.body // "") | gsub("\r"; "") | sub("\\s+\\z"; "")) as $b
+  | [.comments[]? | select((.body // "") | gsub("\r"; "") | split("\n")[0] == $mark)] as $c
   | ($b | split("\n") | last // "") as $l
   | [.number, .state, any(.labels[]; .name == $label),
      (if ($l | startswith($pre) and endswith($post)) and ($l | length) > ($pre + $post | length)
       then $l[($pre | length):($l | length) - ($post | length)] else "" end),
-     (.title | @base64), ($b | @base64), (.stateReason // "")] | @tsv' "$tmp/json" > "$tmp/issues" \
+     (.title | @base64), ($b | @base64), (.stateReason // ""), ($c | length),
+     (($c[0].url // "" | capture("#issuecomment-(?<id>[0-9]+)$").id) // "none"),
+     ($c[0].body // "" | gsub("\r"; "") | sub("\\s+\\z"; "") | @base64)] | @tsv' "$tmp/json" > "$tmp/issues" \
   || die "jq could not read the list that gh issue list gave. Nothing was written."
 [ "$(grep -c . "$tmp/issues")" -lt "$MAX_ISSUES" ] \
   || die "$MAX_ISSUES issues came back, the limit, so some may be missing. Nothing was written."
 dup=$(awk -F '\t' '$4 != "" { n[$4]++; who[$4] = who[$4] " #" $1 }
   END { for (p in n) if (n[p] > 1) print p ":" who[p] }' "$tmp/issues" | sort | head -n 1)
 [ -z "$dup" ] || die "the issues${dup#*:} all end with the line of ${dup%%:*}. Nothing was written."
+# Step 8 reads the open pull requests: one line for each line of each commit message, oldest
+# commit first, "number<tab>line". This is the one gh call that may fail and the run goes on,
+# because the job's token cannot read pull requests today. Then no status is written, since one
+# that says no pull request is open could be false. no_status says why.
+no_status=""
+# shellcheck disable=SC2016 # This is jq, and each $ in it is jq's.
+if ! hub pr list --state open --limit "$MAX_PRS" --json number,commits > "$tmp/prs.json"; then
+  no_status="the call gh pr list failed"
+elif ! prs=$(jq length "$tmp/prs.json" 2> /dev/null) || ! jq -r '.[] | .number as $n | .commits[]
+  | (.messageHeadline // "") + "\n" + (.messageBody // "") | split("\n")[] | "\($n)\t\(.)"' \
+  "$tmp/prs.json" > "$tmp/prs" 2> /dev/null; then
+  no_status="jq could not read the list that gh pr list gave"
+elif [ "$prs" -ge "$MAX_PRS" ]; then
+  no_status="$MAX_PRS pull requests came back, the limit, so some may be missing"
+fi
 
 # The plan: one line for each file, "what number path", the epic of a folder before its slices.
 for d in issues/*/; do
@@ -164,10 +207,7 @@ if [ -z "$no_close" ]; then
     hash=${commit%%$'\n'*}
     [[ "$hash" =~ ^[0-9a-f]{40,64}$ ]] || continue
     while IFS= read -r line; do
-      p=${line#Closes-slice: }
-      if [ "$p" != "$line" ] && [[ "$p" =~ ^issues/[a-z0-9][a-z0-9-]*/[0-9][0-9]-[a-z0-9][a-z0-9-]*\.md$ ]]; then
-        printf '%s\t%s\n' "$p" "${hash:0:12}"
-      fi
+      if named "$line"; then printf '%s\t%s\n' "$p" "${hash:0:12}"; fi
     done <<< "${commit#*$'\n'}"
   done < "$tmp/commits" > "$tmp/named"
 fi
@@ -181,6 +221,60 @@ awk -F '\t' 'FILENAME == ARGV[1] { split($0, w, " "); if (w[1] != "create") num[
     else if (tolower(why[n]) == "reopened") print "kept", n, $1, "reopened by a person, and a person closes it"
     else print "kept", n, $1, "its state reason " why[n] " is not understood, and a person closes it"
   }' "$tmp/plan" "$tmp/issues" "$tmp/named" > "$tmp/close"
+
+# Step 8 is decided here, also from what was read at the start, before anything is written.
+# "pr" lines say which pull request names which slice. "note" lines hold a pull request's note,
+# or the sentence that says it is not shown, and the last one counts. A link is not shown either.
+# Then for each slice whose issue exists: its text in the file s<number>, and a line "comment",
+# "edit" or "same", with the comment's number and how many other comments have the marker.
+: > "$tmp/status"
+if [ -z "$no_status" ]; then
+  while IFS= read -r row; do
+    pr=${row%%$'\t'*} line=${row#*$'\t'}
+    [[ "$pr" =~ ^[0-9]+$ ]] || continue
+    if named "$line"; then printf 'pr\t%s\t%s\n' "$p" "$pr"; fi
+    t=${line#Slice-note: }
+    if [ "$t" = "$line" ]; then
+      :
+    elif [[ "$t" =~ $NOTE ]] && [[ "$t" != *://* ]] && [[ "$t" != *[Ww][Ww][Ww].* ]]; then
+      printf 'note\t%s\t Note: %s\n' "$pr" "$t"
+    else
+      printf 'note\t%s\t A note was given and not shown, because of its length or a character.\n' "$pr"
+    fi
+  done < "$tmp/prs" > "$tmp/work"
+  while read -r what num f _; do
+    if [ "$what" = create ] || [ "${f##*/}" = epic.md ]; then continue; fi
+    read -r count cid had <<< "$(awk -F '\t' -v n="$num" '$1 == n { print $8, $9, $10 }' "$tmp/issues")"
+    hash=$(awk -F '\t' -v p="$f" '$1 == p { print $2; exit }' "$tmp/named")
+    awk -F '\t' -v p="$f" '$1 == "pr" && $2 == p { print $3 }' "$tmp/work" | sort -nu > "$tmp/prs.of"
+    k=$(($(wc -l < "$tmp/prs.of")))
+    {
+      printf '%s\n\n**Status**\n\n' "$MARK"
+      if [ -n "$hash" ]; then
+        end="The job closed this issue."
+        if grep -q "^kept $num " "$tmp/close"; then end="A person reopened this issue, and a person closes it."; fi
+        # shellcheck disable=SC2016 # The backticks are Markdown.
+        printf -- '- Commit `%s` on `main` finishes this slice. %s\n' "$hash" "$end"
+      fi
+      head -n 5 "$tmp/prs.of" | while read -r n; do
+        printf -- '- Pull request #%s is open.%s\n' "$n" \
+          "$(awk -F '\t' -v n="$n" '$1 == "note" && $2 == n { t = $3 } END { printf "%s", t }' "$tmp/work")"
+      done
+      if [ "$k" -gt 5 ]; then echo "- And $((k - 5)) more open pull requests."; fi
+      if [ -z "$hash" ] && [ "$k" = 0 ]; then echo "- No open pull request names this slice."; fi
+      # shellcheck disable=SC2016 # The backticks are Markdown.
+      if [ -n "$no_close" ]; then echo '- The commits on `main` were not read in this run.'; fi
+    } > "$tmp/s$num"
+    if [ "$count" = 0 ]; then
+      [ "$(tail -n +5 "$tmp/s$num")" = "- No open pull request names this slice." ] || echo "comment $num $f - 0"
+    elif [ "$(b64 "$(cat "$tmp/s$num")")" = "$had" ]; then
+      echo "same $num $f - $((count - 1))"
+    else
+      [[ "$cid" =~ ^[0-9]+$ ]] || die "the url of the status comment of #$num does not end in a comment number, for $f. Nothing was written."
+      echo "edit $num $f $cid $((count - 1))"
+    fi
+  done < "$tmp/plan" > "$tmp/status"
+fi
 
 updates=0 same=0 labels=0 epic=""
 while read -r what num f i; do
@@ -237,4 +331,26 @@ while read -r what num f why; do
     || die "the call gh issue close $num failed, for $f."
   printf '%s%-7s #%s  %s  (commit %s)\n' "$dry" close "$num" "$f" "$why"
 done < "$tmp/close"
-echo "issue-sync: ${dry}create $creates, update $updates, label $labels, close $closes, same $same"
+statuses=0
+if [ -n "$no_status" ]; then
+  statuses="not read"
+  echo "statuses not written: $no_status."
+fi
+while read -r what num f cid others; do
+  if [ "$others" != 0 ]; then
+    printf '%-7s #%s  %s\n' marker "$num" "has $others other comment(s) with the marker. The job keeps the oldest up to date and deletes none."
+  fi
+  if [ "$what" = same ]; then continue; fi
+  statuses=$((statuses + 1))
+  if [ -n "$dry" ]; then
+    :
+  elif [ "$what" = comment ]; then
+    hub issue comment "$num" --body-file "$tmp/s$num" > /dev/null || die "the call gh issue comment $num failed, for $f."
+  else
+    hub api -X PATCH "repos/{owner}/{repo}/issues/comments/$cid" -F "body=@$tmp/s$num" > /dev/null \
+      || die "the call gh api PATCH for comment $cid failed, for $f."
+  fi
+  printf '%s%-7s #%s  %s\n' "$dry" status "$num" "$f"
+  if [ -n "$dry" ]; then sed 's/^/    /' "$tmp/s$num"; fi
+done < "$tmp/status"
+echo "issue-sync: ${dry}create $creates, update $updates, label $labels, close $closes, status $statuses, same $same"
