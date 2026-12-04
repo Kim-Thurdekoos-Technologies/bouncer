@@ -124,14 +124,16 @@ says "#7 #9"
 check 0 "  and nothing was written" test "$(writes)" = 0
 made_up
 slice issues/parse/02-write.md "Old work"
-check 1 "a new file with the title of an open issue made by hand refuses" sync
-says "#1. Rename the issue on GitHub, or change the title in the file."
-check 0 "  and nothing was written" test "$(writes)" = 0
 jq '. + [{number: 8, title: "Old work", body: "", state: "OPEN", labels: []}]' "$GH_FAKE/issues.json" \
   > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
-check 1 "two open issues with the title of a new file refuse" sync
-says "#1 #8. Rename the issue on GitHub"
+check 1 "a new file with the title of open issues made by hand refuses" sync
+says "issues/parse/02-write.md has no issue, and its title is that of open issue #1 #8."
+says "close that issue on GitHub and the next run files a new one"
 check 0 "  and nothing was written" test "$(writes)" = 0
+jq 'map(.state = "CLOSED")' "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "after those issues are closed, the run passes" sync
+check 0 "  and makes a new issue for the file" made_with "Old work" "[--type] [Task]"
+made_up
 slice issues/parse/02-write.md "Done work"
 check 0 "the title of a closed issue does not refuse" sync --dry-run
 
@@ -195,24 +197,10 @@ jq 'map(if .number == 4 then .state = "CLOSED" else . end)' "$GH_FAKE/issues.jso
   && mv "$tmp/j" "$GH_FAKE/issues.json"
 check 0 "a closed issue still belongs to its file" sync
 check 0 "  so nothing is written" test "$(writes)" = "$before"
-slice issues/parse/01-read.md "Read rules"
-slice issues/parse/05-new.md "Read one rule"
-check 1 "a new file with the old title of another file's issue refuses" sync
-says "#5. Rename the issue on GitHub"
-check 0 "  and nothing was written" test "$(writes)" = "$before"
-rm issues/parse/05-new.md
-slice issues/parse/01-read.md "Read one rule" "The rule is read twice."
 mv issues/parse/02-write.md issues/parse/04-write.md
-check 0 "a renamed file passes" sync
-says "update  #6  issues/parse/04-write.md"
-check 0 "  and only its issue is updated, with nothing made and nothing labelled" \
-  test "$(writes)" = "$((before + 1))"
-check 0 "  and its last line names the new path" test "$(issue 6 .body | tail -n 1)" = "$(foot 04-write.md)"
-jq 'map(if .number == 7 then .body = "Words." else . end)' "$GH_FAKE/issues.json" > "$tmp/j" \
-  && mv "$tmp/j" "$GH_FAKE/issues.json"
-before=$(writes)
-check 1 "an issue whose last line was taken out by hand refuses" sync
-says "#7. Rename the issue on GitHub"
+check 1 "a renamed file whose issue is open refuses" sync
+says "its title is that of open issue #6. An issue belongs to its file by the file's path."
+says "Do not rename or renumber a file whose issue is open: put the old name back"
 check 0 "  and nothing was written" test "$(writes)" = "$before"
 
 echo "the label"

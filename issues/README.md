@@ -13,8 +13,9 @@ the check, and she accepts them by merging.
 4. A job on GitHub files the issue from the file on `main`, or updates it.
 
 The files are the text. The issues on GitHub are the status: open, closed, and progress. Never
-edit the text of an issue on GitHub, unless the job asks you to rename it. The job overwrites
-its text from `main`. Change the file instead, in a pull request.
+edit an issue on GitHub. The job overwrites its text from `main`. Change the file instead, in a
+pull request. Closing an issue is a person's act. Do not rename or renumber a file whose issue
+is open: the issue belongs to the file by its path, and the job refuses to run.
 
 **Not built yet.** The job on GitHub does not exist, so no issue is filed from these files yet.
 The check is not a step of the judge, so a person or an agent runs it by hand.
@@ -43,8 +44,8 @@ in this slice" and 1 to 5 in "Read first". Each "Done when" item of a slice name
 command or a check in backticks, and the backticks must hold more than blank space.
 
 Leaving out the title and the headings, an epic has 200 words at most and a slice 150. An epic
-file has 2000 bytes at most and a slice file 1500. No line holds a code fence, wherever on the
-line it starts. No file holds a control character other than a tab, so a carriage return is a
+file has 2000 bytes at most and a slice file 1500. No line holds three backticks or three
+tildes in a row, anywhere. No file holds a control character other than a tab, so a carriage return is a
 problem too. An epic holds 10 slices at most, and the folder holds 2 epics at most.
 
 ## What goes where

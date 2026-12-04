@@ -124,7 +124,7 @@ check 1 "a heading that comes twice fails" ic
 says '01-read.md:15: the heading "## Done when" is not allowed here'
 
 echo "4 code fences"
-for fence in '```' '~~~' '  ```' "$(printf '\t%s' '```')"; do
+for fence in '```' '~~~' '  ```' "$(printf '\t%s' '```')" '- ~~~' '- a ```'; do
   s "R=\$(printf -- '- a\n%s' '$fence')"
   check 1 "$fence fails" ic
   says "01-read.md:18: a code fence is not allowed"

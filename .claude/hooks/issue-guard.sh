@@ -36,7 +36,8 @@ cmd=$(printf '%s' "$input" | jq -er '.tool_input.command | strings') \
   || deny "the hook input names no command."
 # Bash deletes a backslash and the newline after it, but not after a doubled backslash or in
 # a comment. So the pattern is tried on two readings: with each pair kept, and with each pair
-# deleted. Either match refuses. \047 \042 \140 \134 are ' " ` and backslash.
+# deleted. Either match refuses. A command that mixes both, a doubled backslash before one
+# newline and a single one inside the word gh, gets through. \047 \042 \140 \134 are ' " ` and backslash.
 flags='( -[^ ]*( [^ -][^ ]*)?)*'
 pattern="(^|[ /;&|(){}\$=])gh$flags issue$flags (create|new)(\$|[^A-Za-z0-9_-])"
 for raw in "$cmd" "${cmd//$'\\\n'/}"; do

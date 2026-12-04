@@ -11,18 +11,14 @@
 #      file. Bodies are compared with carriage returns removed and blank space at the end cut.
 #      Any issue that ends with that line counts, whoever wrote it. Whether to check the writer
 #      is to be decided before a job runs this.
-#      A file with no issue by that line, for example a file that was renamed, takes the one
-#      open issue that has its title and whose last line names a file that is gone. It keeps
-#      the label no-file if it had it: a person removes that. A slice moved to another epic's
-#      folder keeps its parent.
+#      So a file whose issue is open must not be renamed or renumbered.
 #   4. It refuses when two issues end with the line of one file, or when a file with no issue
-#      has the title of any other open issue: more than one, one made by hand, or one that
-#      belongs to another file. The limits of scripts/issue-check.sh bound what one run can
-#      create: 2 epics and 20 slices.
+#      has the title of an open issue, as a renamed file does. The message says the way out:
+#      put the old name back, or close that issue and the next run files a new one. The limits
+#      of scripts/issue-check.sh bound what one run can create: 2 epics and 20 slices.
 #   5. It creates each missing issue, the epic before its slices, and updates a title or a body
 #      that differs.
-#   6. It puts the label no-file on each open issue that belongs to no file and was not taken
-#      by one, unless it has it.
+#   6. It puts the label no-file on each open issue that belongs to no file, unless it has it.
 # The type and the parent are set only when an issue is created. When gh creates the issue and
 # then fails to set them, a later run does not repair that.
 # It never closes, reopens, deletes or comments, and never removes a label. It prints one line
@@ -81,7 +77,7 @@ jq -r --arg label "$LABEL" --arg pre "$PRE" --arg post "$POST" '
   .[] | ((.body // "") | gsub("\r"; "") | sub("\\s+\\z"; "")) as $b
   | ($b | split("\n") | last // "") as $l
   | [.number, .state, any(.labels[]; .name == $label),
-     (if ($l | startswith($pre) and endswith($post))
+     (if ($l | startswith($pre) and endswith($post)) and ($l | length) > ($pre + $post | length)
       then $l[($pre | length):($l | length) - ($post | length)] else "" end),
      (.title | @base64), ($b | @base64)] | @tsv' "$tmp/json" > "$tmp/issues" \
   || die "jq could not read the list that gh issue list gave. Nothing was written."
@@ -97,8 +93,6 @@ for d in issues/*/; do
   for f in "$d"epic.md "$d"[0-9][0-9]-*.md; do if [ -f "$f" ]; then echo "$f"; fi; done
 done > "$tmp/files"
 creates=0 i=0
-: > "$tmp/taken"
-# shellcheck disable=SC2094 # It reads files and writes plan and taken, never the same file.
 while read -r f; do
   i=$((i + 1))
   title=$(head -n 1 "$f")
@@ -110,21 +104,14 @@ while read -r f; do
   t64=$(b64 "$(cat "$tmp/$i.title")")
   row=$(awk -F '\t' -v p="$f" '$4 == p { print; exit }' "$tmp/issues")
   if [ -z "$row" ]; then
-    # The open issues with this title, each as "number taken" when it belongs to a file, "number
-    # gone" when its last line names a file that is gone, or "number hand" when it has no such
-    # line. One that is gone, alone, is this file's: the file was renamed.
-    match=$(awk -F '\t' -v t="$t64" 'NR == FNR { file[$0] = 1; next } $2 == "OPEN" && $5 == t {
-      print $1, ($4 in file ? "taken" : $4 ~ /^issues\// ? "gone" : "hand") }' "$tmp/files" "$tmp/issues")
-    if [ -z "$match" ]; then
-      creates=$((creates + 1))
-      echo "create - $f $i"
-    elif [ "${match% gone}" = "${match%%[!0-9]*}" ]; then
-      echo "${match% gone}" >> "$tmp/taken"
-      echo "update ${match% gone} $f $i"
-    else
-      die "$f has no issue, and it has the title of the open issue$(printf '%s\n' "$match" | awk '{ printf " #%s", $1 }')." \
-        "Rename the issue on GitHub, or change the title in the file. Nothing was written."
+    clash=$(awk -F '\t' -v t="$t64" '$2 == "OPEN" && $5 == t { printf " #%s", $1 }' "$tmp/issues")
+    if [ -n "$clash" ]; then
+      printf '%s\n' "issue-sync: $f has no issue, and its title is that of open issue$clash. An issue belongs to its file by the file's path." \
+        "Do not rename or renumber a file whose issue is open: put the old name back, or close that issue on GitHub and the next run files a new one. If another file gave up this title in the same change, change one title. Nothing was written." >&2
+      exit 1
     fi
+    creates=$((creates + 1))
+    echo "create - $f $i"
   else
     IFS=$'\t' read -r num _ _ _ was_t was_b <<< "$row"
     if [ "$was_t $was_b" = "$t64 $(b64 "$(cat "$tmp/$i.body")")" ]; then
@@ -134,10 +121,8 @@ while read -r f; do
     fi
   fi
 done < "$tmp/files" > "$tmp/plan"
-# The open issues that belong to no file and were not taken by one, and have no label yet.
-awk -F '\t' 'FILENAME == ARGV[1] { file[$0] = 1; next } FILENAME == ARGV[2] { taken[$0] = 1; next }
-  $2 == "OPEN" && $3 == "false" && !($4 in file) && !($1 in taken) { print $1 }' \
-  "$tmp/files" "$tmp/taken" "$tmp/issues" > "$tmp/label"
+awk -F '\t' 'NR == FNR { file[$0] = 1; next } $2 == "OPEN" && $3 == "false" && !($4 in file) { print $1 }' \
+  "$tmp/files" "$tmp/issues" > "$tmp/label"
 
 updates=0 same=0 labels=0 epic=""
 while read -r what num f i; do

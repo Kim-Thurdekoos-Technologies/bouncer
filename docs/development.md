@@ -297,13 +297,11 @@ line of each body names its file, and that line is how the script finds the issu
 open issue that belongs to no file gets the label `no-file`. It never closes, reopens or
 deletes an issue. It is meant to run on GitHub after each merge to `main`, in a job that does
 not exist yet, so there is no `just` command for it. It has not run against GitHub.
-A file that was renamed or renumbered takes back its issue: when no issue names the file's
-path, the one open issue that has the file's title and whose last line names a file that is
-gone becomes its issue, and its last line is brought up to date. When any other open issue has
-that title, the run refuses and says to rename the issue on GitHub or change the title in the
-file. A taken-back issue keeps the label `no-file` if it had it, and a person removes it. A
-slice moved to another epic's folder keeps its parent. The issue types Epic and Task must exist
-in the organisation before the first run. Nobody has checked that they do.
+An issue belongs to its file by the file's path, so a file whose issue is open is not renamed
+or renumbered. A file with no issue whose title is that of an open issue refuses the run. The
+message says the way out: put the old name back, or close that issue on GitHub and the next run
+files a new one. The issue types Epic and Task must exist in the organisation before the first
+run. Nobody has checked that they do.
 `--dry-run` prints what it would do and writes nothing. Its test,
 `scripts/tests/issue-sync.sh`, uses a stand-in for `gh`. It is not a step of `scripts/ci.sh`
 yet, for the same reason as the test of the check.

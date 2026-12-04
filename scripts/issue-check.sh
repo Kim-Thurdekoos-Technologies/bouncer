@@ -91,7 +91,7 @@ NR == 1 {
   if (t ~ /\.$/) problem(1, "the title ends with a full stop")
   next
 }
-/^[ \t]*(```|~~~)/ { problem(NR, "a code fence is not allowed") }
+/```|~~~/ { problem(NR, "a code fence is not allowed") }
 /^#+([ \t]|$)/ {
   close_section(); hl = NR
   if (p <= nh && $0 == "## " want[p]) { cur = want[p]; p++; next }
