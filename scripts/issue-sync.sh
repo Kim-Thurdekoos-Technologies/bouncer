@@ -89,6 +89,8 @@ MAIN_REF=refs/remotes/origin/main
 # The first line of the status comment of a slice's issue (step 8).
 MARK='<!-- issue-sync: status. The job keeps this comment. An edit made here is overwritten. -->'
 # A note is shown only when it is 1 to 120 of these characters and starts and ends with no space.
+# It must also hold no web link ("://" or "www.") and no issue reference "GH-<digits>", in any
+# letter case. A commit hash is let through, and GitHub may show it as a link.
 NOTE="^[A-Za-z0-9.,:;()'/-]([A-Za-z0-9 .,:;()'/-]{0,118}[A-Za-z0-9.,:;()'/-])?$"
 
 die() {
@@ -285,10 +287,11 @@ if [ -z "$no_status" ]; then
     t=${line#Slice-note: }
     if [ "$t" = "$line" ]; then
       :
-    elif [[ "$t" =~ $NOTE ]] && [[ "$t" != *://* ]] && [[ "$t" != *[Ww][Ww][Ww].* ]]; then
+    elif [[ "$t" =~ $NOTE ]] && [[ "$t" != *://* ]] && [[ "$t" != *[Ww][Ww][Ww].* ]] \
+      && [[ "$t" != *[Gg][Hh]-[0-9]* ]]; then
       printf 'note\t%s\t Note: %s\n' "$pr" "$t"
     else
-      printf 'note\t%s\t A note was given and not shown, because of its length or a character.\n' "$pr"
+      printf 'note\t%s\t A note was given and not shown. issues/README.md says which notes are shown.\n' "$pr"
     fi
   done < "$tmp/prs" > "$tmp/work"
   while read -r what num f _; do

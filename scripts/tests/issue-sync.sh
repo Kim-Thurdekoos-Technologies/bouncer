@@ -629,16 +629,23 @@ echo '[]' > "$GH_FAKE/prs.json" && : > "$GH_FAKE/log"
 check 0 "with the pull requests gone and no commit, it says so in an edit, and comments nowhere else" \
   test "$(noted 'No open pull request names this slice.' && writes)|$(issue 3 '.comments | length')" = "1|0"
 
-hidden='Pull request #4 is open. A note was given and not shown, because of its length or a character.'
+hidden='Pull request #4 is open. A note was given and not shown. issues/README.md says which notes are shown.'
 x120=$(printf '%0120d' 0)
 for note in "" "a" "$x120" "${x120}1" "Done: parts (a, b); x/y - z's." "a@b" "a #1" 'a `b`' "a <b>" \
-  "a [b](c)" "see https://example.com" "see www.example.com" " a" "a " "\$(touch $tmp/ran)"; do
+  "a [b](c)" "see https://example.com" "see www.example.com" "see WWW.example.com" "see GH-12" "gh-1" \
+  " a" "a " "\$(touch $tmp/ran)"; do
   begin
   pr 4 "Work"$'\n\n'"$R"$'\nSlice-note: '"$note"
   line=$hidden
   case "$note" in "a" | "$x120" | Done*) line="Pull request #4 is open. Note: $note" ;; esac
   check 0 "a note of ${#note} characters, $(printf '%q' "${note:0:30}"), gives: ${line:25:20}" noted "$line"
 done
+begin
+pr 4 "Work"$'\n\n'"$R"$'\nSlice-note:'
+check 0 "a line that is exactly Slice-note: gives no note and no sentence" noted "Pull request #4 is open."
+begin
+pr 4 "Work"$'\n\n'"$R"$'\nSee Slice-note: x'
+check 0 "a line that only holds Slice-note: further on gives no note" noted "Pull request #4 is open."
 begin
 pr 4 "One"$'\n\n'"$R"$'\nSlice-note: Old' "Two"$'\n\nSlice-note: New\n' "Three"
 pr 5 "One"$'\n\n'"$R"$'\nSlice-note: Old' "Two"$'\n\nSlice-note: New @x'
@@ -865,14 +872,14 @@ begin
 pr 4 "W"$'\n\n'"$R"
 check 0 "--dry-run comments nowhere" test "$(sync --dry-run > /dev/null && writes)|$(issue 2 '.comments | length')" = "0|0"
 
-# Comments made above: 1 + 15 (notes) + 1 (newest) + 1 (five) + 1 (merged) + 1 (29) + 1 (person's only) + 3 (main)
+# Comments made above: 1 + 18 (notes) + 2 (no note) + 1 (newest) + 1 (five) + 1 (merged) + 1 (29) + 1 (person's only) + 3 (main)
 # + 1 (shallow) + 1 (failed) + 2 (after it) + 1 (next run) + 1 (hostile) + 1 (foreign twice)
 # + 1 (starts with the marker) + 1 (99 commits) + 2 (99 comments) + 1 (100 comments). Edits: 1 (new pull request) + 1 (gone)
 # + 1 (six) + 1 (subject) + 1 (person's first) + 1 (two commits) + 1 (state not understood)
 # + 1 (shallow) + 1 (foreign) + 2 (oldest) + 1 (failed).
-check 0 "the section makes 36 comments, each with --body-file, and 12 edits, each by PATCH" \
+check 0 "the section makes 41 comments, each with --body-file, and 12 edits, each by PATCH" \
   test "$(grep -c -x -E 'gh \[issue\] \[comment\] \[[0-9]+\] \[--body-file\] \[[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[comment]' "$GH_FAKE/all")|$(grep -c -x -E 'gh \[api\] \[-X\] \[PATCH\] \[repos/\{owner\}/\{repo\}/issues/comments/[0-9]+\] \[-F\] \[body=@[^]]+\]' "$GH_FAKE/all")|$(grep -c -F '[PATCH]' "$GH_FAKE/all")" \
-  = "36|36|12|12"
+  = "41|41|12|12"
 check 1 "the epic never gets a comment" grep -E '\[comment\] \[1\]|comments/9\]' "$GH_FAKE/all"
 check 1 "nothing is ever reopened, deleted or unlabelled" \
   grep -i -E '\[(reopen|delete|--remove-label)\]' "$GH_FAKE/all"
