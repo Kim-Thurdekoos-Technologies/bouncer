@@ -1,3 +1,2 @@
-# Mia is the code owner of every path. With the rule set on GitHub, a change to any file
-# needs her review before it can merge.
+# Mia owns every path. She merges PRs by hand. The main branch rules require zero approving reviews.
 * @athurdekoos
