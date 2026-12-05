@@ -12,7 +12,7 @@ Bouncer calls the tested judge revision from slice 04. Its required verdict chec
   and passing after the missing file is added.
 - A second trial with the recorded human exception passes. Changing the candidate tree makes
   `judge / verdict` fail until Mia renews the exception or the missing slice is filed.
-- On an ordinary PR with no epic changes, `gh pr checks` shows the existing checks still run.
+- On an ordinary PR with no epic changes, `gh run view --log` shows the existing checks ran.
 
 ## Not in this slice
 

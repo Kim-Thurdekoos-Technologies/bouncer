@@ -97,6 +97,9 @@ problem too. Each epic holds at most 10 slices.
 
 ## What goes where
 
+If a planned slice must be deferred, Mia approves the exact omission and records why.
+A builder cannot grant that exception. The proposed judge check binds it to the reviewed tree.
+
 One epic is for one module, or for one slice through all the modules. One slice is for one pull
 request, except a slice whose work is done outside this repository. Such a slice says so, and a
 person closes its issue by hand. Write the epic and all its slices together. Mia merges them before implementation starts. When an epic's
