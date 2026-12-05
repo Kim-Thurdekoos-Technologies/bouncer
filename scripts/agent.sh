@@ -18,6 +18,7 @@
 #   BOUNCER_AGENT_JOBS      cores for each of the agent's cargo and its watcher: a whole
 #                           number, 1 or more. Default: a quarter of the machine, at least 1.
 #   BOUNCER_AGENT_CMD       the command to start in the worktree. Default: claude
+#                           (for agy, -i is inserted before a prompt unless a prompt flag is last)
 #   BOUNCER_AGENT_NO_START  1 makes the worktree and starts nothing.
 #
 # Exit code: 0 done, 1 refused or failed, 64 wrong usage.
@@ -97,7 +98,17 @@ cmd_new() {
   else
     local -a cmd
     read -r -a cmd <<< "${BOUNCER_AGENT_CMD:-claude}"
-    [ -z "$prompt" ] || cmd+=("$prompt")
+    [ ${#cmd[@]} -gt 0 ] || die "BOUNCER_AGENT_CMD is empty."
+    if [ -n "$prompt" ]; then
+      if [ "$(basename -- "${cmd[0]}")" = agy ]; then
+        case "${cmd[${#cmd[@]}-1]}" in
+          -i | --prompt-interactive | -p | --print | --prompt) cmd+=("$prompt") ;;
+          *) cmd+=(-i "$prompt") ;;
+        esac
+      else
+        cmd+=("$prompt")
+      fi
+    fi
     local -a env=(-e "CARGO_BUILD_JOBS=$jobs" -e "NEXTEST_TEST_THREADS=$jobs")
     tmux new-session -d -s "$session" -n claude -c "$path" "${env[@]}" "${cmd[@]}"
     tmux new-window -d -t "=$session" -n watch -c "$path" "${env[@]}" scripts/watch.sh

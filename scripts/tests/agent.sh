@@ -81,9 +81,41 @@ says "the prompt was not given"
 check 0 "there was one start only" test "$(grep -c 'new-session' "$TMUX_FAKE/log")" = 1
 want=$(($(nproc) / 4))
 [ "$want" -ge 1 ] || want=1
-check 0 "the default is a quarter of the cores, and the command is claude" agent new two
+check 0 "the default is a quarter of the cores, and the command is claude" \
+  env -u BOUNCER_AGENT_CMD scripts/agent.sh new two
 says "started two with $want cores"
 check 0 "claude is the command" called "[CARGO_BUILD_JOBS=$want] [-e] [NEXTEST_TEST_THREADS=$want] [claude]"
+check 0 "Antigravity with a prompt passes -i before the prompt" \
+  env BOUNCER_AGENT_JOBS=2 BOUNCER_AGENT_CMD="/usr/local/bin/agy --model auto" scripts/agent.sh new agy-try "Check the hooks"
+check 0 "path-qualified agy with flags gets -i before the prompt" grep -qxF -- \
+  "tmux [new-session] [-d] [-s] [bouncer-agy-try] [-n] [claude] [-c] [$wt/agy-try] [-e] [CARGO_BUILD_JOBS=2] [-e] [NEXTEST_TEST_THREADS=2] [/usr/local/bin/agy] [--model] [auto] [-i] [Check the hooks]" "$TMUX_FAKE/log"
+check 0 "the watcher is started beside agy" called \
+  "tmux [new-window] [-d] [-t] [=bouncer-agy-try] [-n] [watch] [-c] [$wt/agy-try] [-e] [CARGO_BUILD_JOBS=2] [-e] [NEXTEST_TEST_THREADS=2] [scripts/watch.sh]"
+check 0 "Antigravity bare command with a prompt passes -i before the prompt" \
+  env BOUNCER_AGENT_JOBS=2 BOUNCER_AGENT_CMD=agy scripts/agent.sh new agy-prompt "Do slice 01"
+check 0 "bare agy gets -i before the prompt" grep -qxF -- \
+  "tmux [new-session] [-d] [-s] [bouncer-agy-prompt] [-n] [claude] [-c] [$wt/agy-prompt] [-e] [CARGO_BUILD_JOBS=2] [-e] [NEXTEST_TEST_THREADS=2] [agy] [-i] [Do slice 01]" "$TMUX_FAKE/log"
+check 0 "Antigravity without a prompt passes no -i flag" \
+  env BOUNCER_AGENT_JOBS=2 BOUNCER_AGENT_CMD=agy scripts/agent.sh new agy-bare
+check 0 "agy bare command has no trailing -i flag" grep -qxF -- \
+  "tmux [new-session] [-d] [-s] [bouncer-agy-bare] [-n] [claude] [-c] [$wt/agy-bare] [-e] [CARGO_BUILD_JOBS=2] [-e] [NEXTEST_TEST_THREADS=2] [agy]" "$TMUX_FAKE/log"
+for flag in -i --prompt-interactive -p --print --prompt; do
+  n="agy-flag-${flag##*-}"
+  check 0 "Antigravity with trailing $flag after flags does not add -i" \
+    env BOUNCER_AGENT_JOBS=2 BOUNCER_AGENT_CMD="agy --model auto $flag" scripts/agent.sh new "$n" "One shot"
+  check 0 "agy --model auto $flag keeps $flag without adding -i" grep -qxF -- \
+    "tmux [new-session] [-d] [-s] [bouncer-$n] [-n] [claude] [-c] [$wt/$n] [-e] [CARGO_BUILD_JOBS=2] [-e] [NEXTEST_TEST_THREADS=2] [agy] [--model] [auto] [$flag] [One shot]" "$TMUX_FAKE/log"
+  git worktree remove "$wt/$n"
+  git branch -q -D "$n"
+done
+check 1 "refused when BOUNCER_AGENT_CMD is whitespace only" \
+  env BOUNCER_AGENT_CMD="   " scripts/agent.sh new agy-blank
+says "BOUNCER_AGENT_CMD is empty."
+check 1 "whitespace-only BOUNCER_AGENT_CMD starts no tmux session" called "[bouncer-agy-blank]"
+for n in agy-try agy-prompt agy-bare agy-blank; do
+  git worktree remove "$wt/$n"
+  git branch -q -D "$n"
+done
 
 echo "list"
 check 0 "passes when the main checkout is clean and on main" agent list
