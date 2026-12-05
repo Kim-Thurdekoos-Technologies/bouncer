@@ -1,6 +1,7 @@
 # Issues
 
-This folder holds the text of Bouncer's issues. Each issue on GitHub is made from a file here.
+This folder holds the text of Bouncer's managed issues. The sync job labels open GitHub
+issues that have no matching file `no-file`.
 Mia accepted this way of filing issues on 4 December 2026 ("Yes I accept the price We'll
 implement your recommendations."). The limits below are a proposal of the session that built
 the check, and she accepts them by merging.
@@ -15,7 +16,9 @@ the check, and she accepts them by merging.
 The files are the text. The issues on GitHub are the status: open, closed, and progress. Never
 edit an issue on GitHub. The job overwrites its text from `main`. Change the file instead, in a
 pull request. Do not rename or renumber a file whose issue is open: the issue belongs to the file
-by its path, and the job refuses to run.
+by its path. A new path with the same open title stops sync before it writes. If both the path
+and title change, sync can create a second issue and label the old one `no-file`. To keep the
+original issue and its history, restore the original path in a PR.
 
 Closing an issue is a person's act, with one exception. When a commit that `origin/main`
 reaches has a line that reads exactly `Closes-slice: issues/<epic>/<NN>-<slug>.md`, the job
@@ -33,7 +36,8 @@ this form, and Mia accepts it by merging.
   not looked at.
 - A close waits for the next run of the job. `.github/workflows/issues.yml` says when it runs.
 
-The job also keeps one status comment on each slice's issue, edited in place. Mia asked for it
+The job starts a status comment when an open PR or a commit on `main` names the slice.
+It updates its own comment in place. A newly filed slice can have no comment yet. Mia asked for it
 on 4 December 2026. Its form is a proposal of the planning session, and Mia accepts it by
 merging. A pull request works on a slice when one of its commits has the line
 `Closes-slice: <path>`, as above. A commit may also have a line `Slice-note: <text>`, and the
@@ -65,7 +69,9 @@ says when. A run gives an open issue with no file the label `no-file`, and it ov
 that keeps the last line of the body. Never take that last line away or change it: it is how the
 job finds the issue of a file, and such an edit is not undone. The run may then refuse, and so
 may every run after it. The header of `scripts/issue-sync.sh` says what a run does with each
-issue. The check is a step of the checks (`scripts/ci.sh`).
+issue. If GitHub creates an issue but fails to set its type or parent, an operator must correct
+that metadata. Sync sets it only at creation. To preview a run, see the
+[issue operations guide](../docs/development.md#issue-files).
 
 ## The form
 

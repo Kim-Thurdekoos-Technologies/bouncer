@@ -40,7 +40,11 @@ just watch    # keeps the checks running. Leave it going in its own terminal
 just status   # what the checks found for the files as they are now
 ```
 
-This needs Rust (through `rustup`), `just`, and a C compiler.
+Run these commands in separate terminals for the watcher and status. The Linux sandbox
+needs Git, Bash, Rust through `rustup`, `just`, a C compiler, `flock` for the watcher,
+and `jq` for the guard and issue tests. To start an agent with `just agent`, the default
+launcher also expects `tmux`, `nproc` and `claude`. The
+[development guide](docs/development.md#the-tools) lists the tools installed by `just setup`.
 
 ## About the copied pages
 
