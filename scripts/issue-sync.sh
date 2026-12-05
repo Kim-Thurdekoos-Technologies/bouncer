@@ -14,8 +14,8 @@
 #      So a file whose issue is open must not be renamed or renumbered.
 #   4. It refuses when two issues end with the line of one file, or when a file with no issue
 #      has the title of an open issue, as a renamed file does. The message says the way out:
-#      put the old name back, or close that issue and the next run files a new one. The limits
-#      of scripts/issue-check.sh bound what one run can create: 2 epics and 20 slices.
+#      put the old name back, or close that issue and the next run files a new one. Each epic may contain
+#      up to 10 slices.
 #      When it is to create an issue, it reads the issue types, also in --dry-run, and refuses
 #      when one it needs is missing: Epic for an epic.md, Task for a slice.
 #   5. It creates each missing issue, the epic before its slices, and updates a title or a body

@@ -58,7 +58,7 @@ work. They are not a design for Bouncer.
 | `just agent <name> [prompt]` | Starts an agent in `.claude/worktrees/<name>` on the branch `<name>`, with its own watcher. |
 | `just agents` | Lists every checkout. Fails when the main checkout has changes. |
 | `just agent-rm <name>` | Removes a worktree that is clean and pushed. |
-| `just pr --title <t> --body-file <f>` | Opens the pull request for this branch, on top of the newest open one. |
+| `just pr --title <t> --body-file <f>` | Opens the pull request for this branch, against the default branch. |
 | `just stack` | Lists the open pull requests, each stack from the bottom to the top. |
 | `just issue-check` | Checks the issue files in `issues/` against the form in `issues/README.md`. |
 
@@ -178,10 +178,9 @@ for the work on Bouncer.
   Keep it.
 - The pre-push hook refuses a push when there are changes that are not committed, or when
   the checks do not pass on what is being pushed. Do not skip it with `--no-verify`.
-- Open every pull request with `just pr`. A fixed rule in `scripts/stack.sh` puts it on top of
-  the newest open pull request that no bot wrote and that no other one sits on, or on `main`
-  when none is open. It merges that base into your branch first when the branch does not hold
-  it yet. Never choose the base by hand. `--onto <branch>` is only for when Mia says so.
+- Open every pull request with `just pr`. Independent worktrees target the repository's
+  default branch (`main`). For work that depends on an open PR, pass `--onto <branch>`.
+  Running the command again pushes the branch to its existing PR and keeps its base.
 - An issue on GitHub is made from a file in `issues/`, written in a pull request. Never create or
   edit an issue by hand or with `gh`. Start work only on a slice whose file is on `main`: Mia's
   merge is the word. Say where the work stands in the pull request, not in issue comments. The

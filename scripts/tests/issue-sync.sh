@@ -323,10 +323,13 @@ for n in 03 04 05 06 07 08 09 10; do slice "issues/parse/$n-s.md" "Slice $n"; do
 mkdir issues/more
 epic issues/more/epic.md "More rules"
 slice issues/more/01-more.md "More one"
-check 0 "13 new files in two epics pass: the check bounds how many there are" sync
-check 0 "  and 13 issues were made" test "$(jq length "$GH_FAKE/issues.json")" = 13
+mkdir issues/third
+epic issues/third/epic.md "A third epic"
+slice issues/third/01-third.md "A third task"
+check 0 "three epics and their slices sync in one run" sync
+check 0 "  and 15 issues were made" test "$(jq length "$GH_FAKE/issues.json")" = 15
 check 0 "  each slice under its own epic" test "$(sed -n 's/.*\[Task\] \[--parent\] \[\([0-9]*\)\].*/\1/p' \
-  "$GH_FAKE/log" | uniq -c | awk '{ printf "%s:%s ", $1, $2 }')" = "1:1 10:3 "
+  "$GH_FAKE/log" | uniq -c | awk '{ printf "%s:%s ", $1, $2 }')" = "1:1 10:3 1:14 "
 
 echo "the issue types"
 fresh
