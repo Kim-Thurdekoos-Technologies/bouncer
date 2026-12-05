@@ -2,7 +2,7 @@
 
 ## Outcome
 
-A planner can write one observable promise and name its evidence before building.
+The issue template, writing instructions and validator agree on how a planner writes one observable promise and names its evidence before building.
 
 ## Done when
 

@@ -120,8 +120,9 @@ For example, the selector here is illustrative.
     On otherwise passing evidence, a single “no” or “unsure” must block an actual merge.
     Record each trial’s tree, judge revision, configuration, expected and actual outcome.
     Qualify the approved deployment before enabling it. Label stand-in and fault-injection
-    runs and exercise the approved provider path with permitted trial data. Exercise PRs, a
-    mixed merge group and post-merge lookup on main. Advance the base after a green PR and
+    runs and exercise the approved provider path with permitted trial data. Exercise PRs and post-merge lookup on Bouncer.
+    Exercise a mixed merge group on a queue-enabled GitHub fixture running the same judge
+    revision while Bouncer lacks queues. Run the stale-base trial on Bouncer itself. Advance the base after a green PR and
     demonstrate GitHub blocks it until the new candidate passes. Activation requires a
     passing trial record for every case, including a withheld provider response after it
     accepted a request. That case may reuse the original result or stay unresolved.
