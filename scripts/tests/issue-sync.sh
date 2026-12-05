@@ -167,7 +167,13 @@ check 1 "1000 issues refuse" sync
 says "1000 issues"
 check 0 "  and nothing was written" test "$(writes)" = 0
 jq 'del(.[0])' "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
-check 0 "999 issues pass" sync --dry-run
+check 1 "a batch crossing the issue read limit refuses before writes" sync
+says "999 existing issues and 3 creations would reach the read limit of 1000"
+check 0 "  and nothing was written" test "$(writes)" = 0
+jq '.[:997]' "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 1 "a batch that reaches the limit exactly also refuses in dry run" sync --dry-run
+jq '.[:996]' "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "a batch ending at 999 issues passes" sync --dry-run
 jq -n --arg b "$(foot 01-read.md)" '[{number: 7, title: "A", body: $b, state: "OPEN", labels: []},
   {number: 9, title: "B", body: $b, state: "CLOSED", labels: []}]' > "$GH_FAKE/issues.json"
 check 1 "two issues that end with the line of one file refuse" sync
