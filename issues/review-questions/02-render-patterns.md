@@ -6,7 +6,7 @@ The templates take named fields for change (state, event, result), exclusion (in
 
 ## Done when
 
-- A versioned example for each pattern fixes its inputs, expected sentence and selectors, including “A second publish updates the original comment ID.”
+- A versioned example for each pattern fixes its inputs, expected sentence and selectors, including “A second publish updates the comment text and preserves the original ID.”
   `questions::renders_four_patterns`
 - Repeated local renders of the same fields produce byte-identical output.
   `questions::repeats_pattern_output`
