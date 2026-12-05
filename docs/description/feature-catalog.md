@@ -76,7 +76,7 @@ Each row from here on has an acceptance case outside the board. These are candid
 | A-03 | Apply item visibility and action permissions across every client. A hidden item looks absent. A role alone cannot answer someone else’s wait. Define within-kind privacy before admitting others. |
 | A-07 | Only Mia can mark an exact provider, model and destination trusted for original proposal text. Changing the destination invalidates the mark. |
 | A-08 | Approve a previewed mask for one bid. A different bid or changed mask needs its own approval. |
-| A-09 | Before an untrusted send, check the mask and approval. Restore known labels in a writer’s reply locally. An invalid approval, exposed term or unknown reply label stops the operation. |
+| A-09 | Before sending masked input to an untrusted destination, check the mask and approval and require the provider to accept a separate test sentence. Refuse a bid passage used as that test. Restore reply labels locally. An exposed term or unknown label stops the operation. The handoff used a test model. |
 | A-10 | Let the model worker obtain the needed credential. A missing key identifies the missing setting. Its value stays out of normal results and logs. |
 | O-01 | Count open, blocked, waiting and finished items. Show empty stages and older stages with live items. Decide when a blocked bid also counts as late. |
 | O-02 | Filter visible items and list a person’s open waits oldest first, including across pages. The proposal front page shows one real workflow kind at a time. |
@@ -86,7 +86,7 @@ Each row from here on has an acceptance case outside the board. These are candid
 | O-06 | Render the whole workflow or one stage in execution order, with its actors, choices and outcomes. Detect when a saved copy is out of date. |
 | O-07 | Show whether the application and its runner are reachable. If a request fails, give the caller its reason, a request reference and any retry delay. |
 | O-08 | Run on Mia’s machine with access to her local tools and files. After a restart there is one authoritative state for the item. The choice of runner and stores is open. |
-| O-09 | Preview the exact synthetic prompt and destination for a first provider trial. Require Mia’s confirmation, run one step and stop. The handoff verified this with a test provider. |
+| O-09 | Preview the synthetic prompt and destination for the first trial. Require a model profile Mia has marked secure and her confirmation. If the isolated installation already holds an item, refuse to start the workers. Otherwise run one step and stop. The handoff used a test provider. |
 | O-10 | Before the first real bid, restore a waiting item and its associated records onto an empty installation. Decide which local files must be in the backup. The handoff describes a design. |
 | O-11 | Keep telemetry off and use explicit destinations. The app setting was tested in isolation. Each outside tool and provider needs its own evidence. |
 | D-05 | For the clients Mia chooses, detect drift between the public contract and its implementation. Keep ordinary tests offline and exercise real proposal tools separately on synthetic bids. |

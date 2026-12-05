@@ -4,6 +4,8 @@ Written on 4 December 2026 (UTC) by a session on Mia's Mac, for Mia. It is the f
 stage 4 of [PLAN.md](../../PLAN.md), "The description and the design". Mia started the stage on
 that day with the words "lets work in our own work tree for Description and design".
 
+For the later reader packet and its 106 IDs, use the [phase-ordered feature catalog and board comparison](feature-catalog.md).
+
 ## What this page is
 
 A draft description lists 62 things that Stage Manager does. This page has one row for each, with
