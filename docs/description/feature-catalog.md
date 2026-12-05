@@ -12,12 +12,12 @@ The six names from Rules to Submit describe the life of a bid *within* Stage 6. 
 
 ## Developer tools · review alongside Stages 2 and 3
 
-These four entries belong together for review alongside the foundation and agent kit. The plan leaves the GitHub grading matrix unassigned to a build stage. The board records planned work. The local red/green commands are already in the checkout.
+These four entries belong together for review alongside the foundation and agent kit. The plan leaves the GitHub grading matrix unassigned to a build stage. Mia chose “Both the whole-engine grade and the multi-builder round review.” The local red/green commands are already in the checkout.
 
-| ID | Removed from the request | What remains for Mia |
+| ID | Removed from the request | Mia’s decision or open question |
 |---|---|---|
-| D-01 | The slice judge already has cards to freeze named tests and require every one to run and pass. [#61](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/61), [#64](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/64) | Do you also want a grade for the **whole engine**? It would track which tests claim each frozen product requirement, which requirements are deferred and which need a named human sign-off. A skipped claiming test would leave its requirement open. [Plan decision](../../PLAN.md#a-grading-matrix-that-github-runs-as-a-check) |
-| D-02 | The board already covers protecting judge files, binding changes to approved slices and enforcing worktree guards. [#35](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/35), [#62](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/62), [#90](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/90) | Is there anything to check across **several builders in one round**? The old tool checked who owned each changed file, ran limited checks while work was open and waited for all builders before checking the full round. Keep a separate round check only if that outcome matters. |
+| D-01 | The slice judge already has cards to freeze named tests and require every one to run and pass. [#61](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/61), [#64](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/64) | **Keep the whole-engine grade.** The catalog proposes tracking which tests claim each frozen product requirement, which requirements are deferred and which need human sign-off. In its example a skipped claiming test leaves its requirement open. [Earlier slice-gate decision](../../PLAN.md#a-grading-matrix-that-github-runs-as-a-check) |
+| D-02 | The board already covers protecting judge files, binding changes to approved slices and enforcing worktree guards. [#35](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/35), [#62](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/62), [#90](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/90) | **Keep a review across several builders in one round.** The old tool checked file ownership, ran limited checks during the round and reviewed the full round when all builders finished. Which of those checks should the round reviewer require? |
 | D-03 | Bouncer already records a named test failing and then passing on a changed tree. The board’s test-strength check asks a different question about whether a test catches a broken change. [Local red/green command](../../scripts/redgreen.sh), [#65](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/65) | Does a reviewer need one report combining the existing records across slices and identifying missing cycles? |
 | D-04 | Remove judging frozen completion lines for one software slice. The board covers the original sentence, named evidence, an answer for each line, changed evidence on retry and the all-yes merge rule. [#60](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/60), [#63](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/63), [#66](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/66), [#67](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/67), [#68](https://github.com/Kim-Thurdekoos-Technologies/bouncer/issues/68) | Would you use a separate review of a **whole plan**? The epic excludes grading epic prose. If you want this wider review, does its reader need confidence for each line beyond yes, no or unsure? |
 
@@ -29,15 +29,15 @@ Three other board comparisons matter when reading the product list.
 
 ## Stage 4 · Decisions to review first
 
-| When it matters | Question for Mia | Suggested starting point |
+| When it matters | Open questions for Mia | Decisions and suggested starting points |
 |---|---|---|
 | First usable Bouncer | Which actions must work from the terminal on day one? Does the first local bid also need the screen or API? Which existing tools and runner should it use? (W-01, W-03, O-04, O-08, S-01) | Choose a real bid action to try first. Use the existing command name, `bouncer`. Mia chose her own machine and local tools in the earlier workshop. The rewrite’s runner and first interface are open. |
 | Before a person’s decision can be skipped | Which checks can a person waive, what expires when the file or rules change, and what must the person record to override their own required decision? (W-09, W-12, W-13, P-08, P-11) | Preserve the workshop choice that only the person who owes a decision can override it. Record the scope and reason. A reason for this particular override is a recommendation. |
 | Before bid text leaves the machine | What masking strength is enough, which fixed questions qualify for a narrow exception, and who can inspect or retain the actual text sent? What may an outside reviewer see? (A-07–A-10, I-01–I-04, S-12) | Show destination, time, affected documents and mask status. Leave retention of the text itself for an explicit choice. The earlier workshop put trust decisions with Mia. |
-| Rules | Where should a bid appear before its rules are confirmed? If Mia keeps a model opinion, does it become a graded requirement? Does a fact gap block drafting? (P-02, P-03, P-07, S-04, S-09) | Show the bid in Rules while confirmation is owed. Show cited rows and opinions separately. Make an opinion mandatory only by an explicit choice. |
-| Grader | What happens if a required measurement is absent, or an enabled contents check finds the wrong page? Who resolves conflicting answers from two volumes? (P-14, P-16, P-17) | Show the missing measurement and hold for a result or a named exception. Keep the reviewer score advisory. Show both volumes’ evidence to the person resolving the row. |
+| Rules | Where should a bid appear before its rules are confirmed? Does a fact gap block drafting? (P-02, P-03, P-07, S-04, S-09) | Mia decided that an AI opinion she explicitly keeps becomes a graded requirement. Keep its origin visible. We suggest showing the bid in Rules while it awaits confirmation. |
+| Grader | What happens if an enabled contents check finds the wrong page? Who resolves conflicting answers from two volumes? May a person ever waive a missing measurement? (P-14, P-16, P-17) | Mia decided a bid cannot advance on a missing required measurement. The reviewer score stays advisory. We suggest showing both volumes’ evidence to the person resolving a row. |
 | Read and comment | If a passage disappears, how should a reviewer carry its comment forward? Does a reminder run from the start of the wait or the bid’s closing date? (P-20, P-27, W-07, S-14) | Keep the old comment on its original draft and let Mia choose its new location. Use a reading deadline distinct from the bid close. |
-| Submit | Can a mandatory row answered “not met” go through? Must the upload match the exact approved PDF? Can a declaration bypass any of the three personal checks? (P-21–P-24, S-15) | Surface unmet rows for an explicit decision, bind approval to the reviewed file, and require the three confirmations before recording submission. The earlier tool could finish with all three clear. |
+| Submit | Can a mandatory row answered “not met” go through? (P-21–P-24, S-15) | We read Mia’s “sure” as accepting both recommendations. The upload must match the exact PDF she approved, and all three personal confirmations are required before recording submission. We suggest showing unanswered and unmet rows separately. |
 | After submission or machine loss | When should a submitted bid leave the open list if its history bundle still runs? Who can rebuild it, how long should it remain findable, and which files must restore with its decisions? (P-25, P-26, O-10, S-06) | Record submission immediately. Try a scratch restore with the exact proof, rules, approvals and comments. Decide retention and rebuild authority separately. |
 
 ## Stage 5 · Proposed checking module
@@ -100,7 +100,7 @@ Each row from here on has an acceptance case outside the board. These are candid
 | Setup | P-01 | After an external go decision, register the bid and its local folder. Name a missing prerequisite at the stage that needs it and let the same bid resume. |
 | Setup | P-02 | Give each volume its own draft, stage and wait. In the accepted workshop design, a supplied volume skips only drafting. The initial bid display could say Draft while confirmation still waited in Rules. |
 | Before a model send | I-01 | Prepare and preview a bid’s mask locally, show ambiguous aliases and preserve Mia’s edits when proposing it again. |
-| Rules | P-03 | Review suggested rows before adding them to the matrix. Distinguish solicitation sources from model opinions and show the counts. Saving suggestions beside the matrix was the earlier behavior. |
+| Rules | P-03 | Review suggested rows before adding them to the matrix. An AI opinion Mia explicitly keeps becomes a graded requirement and retains its opinion label. Show counts for cited rows and opinions. |
 | Rules | P-04 | Combine family, release and bid requirements. Merge overlaps with both sources and keep exclusions traceable. |
 | Rules | P-05 | Independently verify that the matrix belongs to the bid’s current files and that each row quotes its source in context. A changed quotation fails. |
 | Rules | P-06 | Give the writer the house voice and guidance. Apply shared writing checks plus the bid’s additions and overrides. |
@@ -113,7 +113,7 @@ Each row from here on has an acceptance case outside the board. These are candid
 | Grader | P-13 | Offer schedule generation as an optional switch for bids that need a schedule. |
 | Grader | P-14 | Offer an optional check that contents entries match the rendered pages. Decide where an unresolved mismatch should hold the volume. |
 | Grader | P-15 | Apply the bid’s letterhead before measuring and reviewing the upload copy. Missing branding settings stop the build before replacement. |
-| Grader | P-16 | Measure required page, type, margin and header limits locally. Distinguish a measured failure, an unavailable measurement and an advisory reviewer score. |
+| Grader | P-16 | Measure required page, type, margin and header limits locally. Identify a missing required measurement and withhold clearance for the affected volume. Report a measured failure separately. The reviewer score stays advisory. |
 | Grader | P-17 | Attribute each row answer to the person, measurement or model and its matrix version. Preserve human precedence. Decide how to resolve answers drawn from different volumes. |
 | Grader | P-18 | Optionally ask the decision model about a volume and show confidence. Its negative answer is advisory. Failing to complete an enabled step can still hold work. Decide what counts as “unsure.” |
 | Grader | I-02 | Exempt only the reviewed, fingerprinted text of an eligible fixed question from its secondary text check. Edited wording gets checked again. Bid-specific input still passes through masking. |
@@ -121,11 +121,11 @@ Each row from here on has an acceptance case outside the board. These are candid
 | Grader | I-04 | Prepare a separate anonymized packet for a reviewer. Keep its alias map private. Decide whether amounts and other identifying details may remain. |
 | Read and comment | P-19 | Map sections to proof pages and compare paragraphs with the previous revision. A first draft shows that there is no earlier version to compare. |
 | Read and comment | P-20 | Attach pins and general notes to a particular draft. Batch the selected volume’s feedback and earlier notes marked “Not yet.” Decide what happens to older unsent notes. |
-| Read and comment | P-21 | Record who accepted which draft of each required volume. The last required approval opens Submit automatically. |
+| Read and comment | P-21 | Record who accepted each required volume, its draft and the exact PDF Mia reviewed. The last required approval opens Submit automatically. |
 | Read and comment | P-27 | Let Mia opt into one reminder for an overdue decision. Distinguish queuing from actual delivery. Decide when the reading wait becomes overdue. |
 | Submit | P-22 | Before checking upload files, check each current matrix row for usable evidence. Show unanswered, unmet and overruled rows separately. |
-| Submit | P-23 | Verify the expected upload set, text, branding, notes and format against the accepted draft. The old check reread files on disk. It did not establish the exact PDF Mia approved. |
-| Submit | P-24 | Record whether Mia opened every file, whether the portal figures match the cost volume and whether every upload appears in the portal. After uploading, Mia declares submission. |
+| Submit | P-23 | Verify the expected upload set, text, branding, notes and format. An upload PDF passes this check only when its bytes match the PDF Mia approved for that volume. |
+| Submit | P-24 | Mia confirms she opened every file, the portal figures match the cost volume and every upload appears in the portal. Record her submission declaration only when all three are confirmed. |
 | After filing | P-25 | Refuse an ordinary rebuild of a submitted folder and permit read-only checks. Decide who, if anyone, can authorize a rebuild. |
 | After filing | P-26 | Optionally build a chronological history bundle and coverage manifest from permitted local sources. Ordinary item history is available independently. |
 
@@ -143,14 +143,14 @@ The earlier workshop approved the frame and selected sketches. Its Pipeline, Wai
 | S-06 | Find submitted bids by name under Finished. Decide how to show a bid whose optional history bundle is still running or has failed. |
 | S-07 | Start a bid from its real folder and settings and surface missing setup when needed. The start dialog and pasted-path interaction were proposals. |
 | S-08 | Inspect a past stage as it stood. Browsing leaves the bid where it is. A named action on the selected document moves it. |
-| S-09 | Inspect the six Rules cards, review proposed rows, confirm or amend the rules, and identify results from the older version. |
+| S-09 | Inspect the six Rules cards and review proposed rows. Show which AI opinions Mia kept for grading. Confirm or amend the rules and identify results from the older version. |
 | S-16 | Before sending original text, show the actual destination and Mia’s trust mark, including when it became stale. Decide where these controls open. |
 | S-10 | See the active draft’s feedback, findings, read-only inputs, missing facts, writing destination and masking status. |
 | S-11 | Show fixed, outstanding and accepted findings on a volume. On a repeated failure, show Mia’s choices and retain her reason for going on. |
-| S-12 | Read the measurements, row answers and advisory model findings. Show the documents sent or omitted, destination, time and masking. |
+| S-12 | Read the measurements, row answers and advisory model findings. Show which missing required measurement holds the affected volume. Show the documents sent or omitted, destination, time and masking. |
 | S-13 | Pin comments by mouse or keyboard on text or a figure and recover them on that PDF revision. Support general notes and page-specific findings. |
 | S-14 | Compare old and revised passages, mark comments “Dealt with” or “Not yet,” then return or approve the selected volume. |
-| S-15 | Inspect the final files and checks, record the portal confirmations and mark submission. A folder button that copies a path remains a proposed interaction. |
+| S-15 | Inspect each upload PDF and its match to the approved proof. Record Mia’s submission only after all three personal confirmations. A folder button that copies a path remains a proposed interaction. |
 
 ## Later or conditional work
 
