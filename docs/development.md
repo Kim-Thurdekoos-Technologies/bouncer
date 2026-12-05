@@ -209,18 +209,12 @@ directories under `~/.cargo/build/`, and nothing removes them.
 `scripts/tests/guards.sh` tests the guards and `scripts/tests/agent.sh` tests the launcher.
 Both are steps in `scripts/ci.sh`.
 
-## Stacked pull requests
+## Opening pull requests
 
-`just pr` (`scripts/stack.sh open`) is the one way to open a pull request. A fixed rule
-chooses the branch that it sits on, so that nobody chooses it by judgement:
-
-1. Take the open pull requests that no bot wrote and that are not for the current branch.
-2. When there are none, the base is the default branch.
-3. Otherwise the base is the branch of the newest top: the pull request with the highest
-   number among those that no other one sits on.
-
-`--onto <branch>` names the base by hand, and is for when Mia says so. `scripts/stack.sh
-base` prints what the rule chooses and changes nothing.
+`just pr` (`scripts/stack.sh open`) opens an independent branch against the repository's
+default branch, which is `main` in Bouncer. When a change depends on another PR, pass
+`--onto <branch>` to name that PR's head branch. `scripts/stack.sh base` prints the target
+for a new PR and accepts the same override.
 
 `open` refuses on the default branch and when there are changes that are not committed. It
 fetches, and when the branch does not hold `origin/<base>` yet it merges it in with a signed
@@ -274,7 +268,7 @@ the printed summary, and it refuses any outcome it does not know.
 ## Issue files
 
 `just issue-check` (`scripts/issue-check.sh [DIR]`) checks the form of the issue files in
-`issues/`: at most 2 folders, one for each epic, each with `epic.md` and at most 10 slices
+`issues/`: one folder for each epic, each with `epic.md` and at most 10 slices
 named `01-<slug>.md` and so on. A finished epic's folder is removed after its issue is closed.
 Each file must have the fixed headings, a short unique title and short text, and every "Done
 when" item of a slice names a test, a command or a check in backticks. The full form is in

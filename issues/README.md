@@ -93,7 +93,7 @@ command or a check in backticks, and the backticks must hold more than blank spa
 Leaving out the title and the headings, an epic has 200 words at most and a slice 150. An epic
 file has 2000 bytes at most and a slice file 1500. No line holds three backticks or three
 tildes in a row, anywhere. No file holds a control character other than a tab, so a carriage return is a
-problem too. An epic holds 10 slices at most, and the folder holds 2 epics at most.
+problem too. Each epic holds at most 10 slices.
 
 ## What goes where
 

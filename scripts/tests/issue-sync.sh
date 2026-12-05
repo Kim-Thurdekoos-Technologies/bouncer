@@ -167,7 +167,13 @@ check 1 "1000 issues refuse" sync
 says "1000 issues"
 check 0 "  and nothing was written" test "$(writes)" = 0
 jq 'del(.[0])' "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
-check 0 "999 issues pass" sync --dry-run
+check 1 "a batch crossing the issue read limit refuses before writes" sync
+says "999 existing issues and 3 creations would reach the read limit of 1000"
+check 0 "  and nothing was written" test "$(writes)" = 0
+jq '.[:997]' "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 1 "a batch that reaches the limit exactly also refuses in dry run" sync --dry-run
+jq '.[:996]' "$GH_FAKE/issues.json" > "$tmp/j" && mv "$tmp/j" "$GH_FAKE/issues.json"
+check 0 "a batch ending at 999 issues passes" sync --dry-run
 jq -n --arg b "$(foot 01-read.md)" '[{number: 7, title: "A", body: $b, state: "OPEN", labels: []},
   {number: 9, title: "B", body: $b, state: "CLOSED", labels: []}]' > "$GH_FAKE/issues.json"
 check 1 "two issues that end with the line of one file refuse" sync
@@ -323,10 +329,13 @@ for n in 03 04 05 06 07 08 09 10; do slice "issues/parse/$n-s.md" "Slice $n"; do
 mkdir issues/more
 epic issues/more/epic.md "More rules"
 slice issues/more/01-more.md "More one"
-check 0 "13 new files in two epics pass: the check bounds how many there are" sync
-check 0 "  and 13 issues were made" test "$(jq length "$GH_FAKE/issues.json")" = 13
+mkdir issues/third
+epic issues/third/epic.md "A third epic"
+slice issues/third/01-third.md "A third task"
+check 0 "three epics and their slices sync in one run" sync
+check 0 "  and 15 issues were made" test "$(jq length "$GH_FAKE/issues.json")" = 15
 check 0 "  each slice under its own epic" test "$(sed -n 's/.*\[Task\] \[--parent\] \[\([0-9]*\)\].*/\1/p' \
-  "$GH_FAKE/log" | uniq -c | awk '{ printf "%s:%s ", $1, $2 }')" = "1:1 10:3 "
+  "$GH_FAKE/log" | uniq -c | awk '{ printf "%s:%s ", $1, $2 }')" = "1:1 10:3 1:14 "
 
 echo "the issue types"
 fresh
