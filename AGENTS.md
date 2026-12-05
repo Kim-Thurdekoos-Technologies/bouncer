@@ -59,12 +59,12 @@ work. They are not a design for Bouncer.
 | `just agents` | Lists every checkout. Fails when the main checkout has changes. |
 | `just agent-rm <name>` | Removes a worktree that is clean and pushed. |
 | `just pr --title <t> --body-file <f>` | Opens the pull request for this branch, against the default branch. |
-| `just stack` | Lists the open pull requests, each stack from the bottom to the top. |
+| `just stack` | Lists open pull requests from non-bot authors, each stack from the bottom to the top. |
 | `just issue-check` | Checks the issue files in `issues/` against the form in `issues/README.md`. |
 
-"The checks" are the steps in `scripts/ci.sh`: format, spelling, clippy with warnings as
-errors, the tests, the doc tests, the dependency rules, and the tests of the guards, of the agent launcher and of the stack tool, and the check of the issue files. The
-watcher, `just ci`, the pre-push hook and GitHub all run that one file.
+The watcher, `just ci`, the pre-push hook and GitHub use the steps in [scripts/ci.sh](scripts/ci.sh).
+See the [development guide](docs/development.md) for setup, local results and workflow logs.
+GitHub also runs zizmor on workflow files. Its required `judge / verdict` needs both jobs to pass.
 
 ## How to work here
 
