@@ -144,8 +144,8 @@ other sandbox that works on this folder is outside them, until it is given the s
   that an entry needs no pull request. They exist only there. `AGENTS.md` names all three.
   Since 4 December 2026 the log holds one line for each thing that happened, and a hook writes
   down what Mia types.
-- **Stacked pull requests.** `just pr` opens each pull request on top of the newest open one,
-  by a fixed rule, in `scripts/stack.sh`.
+- **Pull request bases.** Independent worktrees open PRs against the default branch with
+  `just pr`. Dependent work can name its base with `--onto <branch>`.
 - **Signed commits in the sandbox.** A key made inside the sandbox `claude-bouncer` is
   registered on GitHub for signing only, and git there signs every commit. A test commit from
   the sandbox was read back from GitHub as verified.

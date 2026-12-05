@@ -7,6 +7,7 @@
 # In order, and nothing is written before step 5:
 #   1. It runs scripts/issue-check.sh, and refuses when that fails.
 #   2. It reads every issue. When 1000 come back, it refuses: it cannot know that it saw all.
+#      It also refuses a planned batch that would reach this limit, before making any changes.
 #   3. It finds the issue of each file: the issue whose body ends with the line that names that
 #      file. Bodies are compared with carriage returns removed and blank space at the end cut.
 #      Any issue that ends with that line counts, whoever wrote it. A job runs this since
@@ -14,8 +15,8 @@
 #      So a file whose issue is open must not be renamed or renumbered.
 #   4. It refuses when two issues end with the line of one file, or when a file with no issue
 #      has the title of an open issue, as a renamed file does. The message says the way out:
-#      put the old name back, or close that issue and the next run files a new one. The limits
-#      of scripts/issue-check.sh bound what one run can create: 2 epics and 20 slices.
+#      put the old name back, or close that issue and the next run files a new one. Each epic may contain
+#      up to 10 slices.
 #      When it is to create an issue, it reads the issue types, also in --dry-run, and refuses
 #      when one it needs is missing: Epic for an epic.md, Task for a slice.
 #   5. It creates each missing issue, the epic before its slices, and updates a title or a body
@@ -150,7 +151,8 @@ jq -r --arg label "$LABEL" --arg pre "$PRE" --arg post "$POST" --arg mark "$MARK
      ($c[0].body // "" | gsub("\r"; "") | sub("\\s+\\z"; "") | @base64),
      ($all | length) - ($c | length), (.comments // [] | length)] | @tsv' "$tmp/json" > "$tmp/issues" \
   || die "jq could not read the list that gh issue list gave. Nothing was written."
-[ "$(grep -c . "$tmp/issues")" -lt "$MAX_ISSUES" ] \
+issue_count=$(awk 'END { print NR }' "$tmp/issues")
+[ "$issue_count" -lt "$MAX_ISSUES" ] \
   || die "$MAX_ISSUES issues came back, the limit, so some may be missing. Nothing was written."
 dup=$(awk -F '\t' '$4 != "" { n[$4]++; who[$4] = who[$4] " #" $1 }
   END { for (p in n) if (n[p] > 1) print p ":" who[p] }' "$tmp/issues" | sort | head -n 1)
@@ -211,6 +213,9 @@ while read -r f; do
     fi
   fi
 done < "$tmp/files" > "$tmp/plan"
+if [ $((issue_count + creates)) -ge "$MAX_ISSUES" ]; then
+  die "$issue_count existing issues and $creates creations would reach the read limit of $MAX_ISSUES. Nothing was written."
+fi
 awk -F '\t' 'NR == FNR { file[$0] = 1; next } $2 == "OPEN" && $3 == "false" && !($4 in file) { print $1 }' \
   "$tmp/files" "$tmp/issues" > "$tmp/label"
 need=$(awk '$1 == "create" { print ($3 ~ /\/epic\.md$/ ? "Epic" : "Task") }' "$tmp/plan" | sort -u)
