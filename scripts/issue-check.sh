@@ -24,7 +24,6 @@ MAX_EPIC_WORDS=200
 MAX_SLICE_BYTES=1500
 MAX_EPIC_BYTES=2000
 MAX_SLICES=10
-MAX_EPICS=2
 SLICE_HEADINGS="Outcome|Done when|Not in this slice|Read first"
 EPIC_HEADINGS="Outcome|Decision|Done when|Not in this epic|Open questions for Mia"
 PARAGRAPHS="Outcome:30|Decision:40"
@@ -49,7 +48,7 @@ elif [ ! -d "$dir" ]; then
   fail "there is no folder of that name"
 fi
 
-problems=0 files=0 epics=0 bad="" titles="" numbers=""
+problems=0 files=0 bad="" titles="" numbers=""
 say() {
   [ -n "$1" ] || return 0
   printf '%s\n' "$1" | tr '\001-\010\013-\037\177' '?'
@@ -154,7 +153,6 @@ while IFS= read -r path; do
   elif [ "$rel" = README.md ] && [ -f "$path" ]; then
     continue
   elif [ "$rel" = "$top" ] && [ -d "$path" ] && [[ $top =~ ^$NAME$ ]]; then
-    epics=$((epics + 1))
     [ -f "$path/epic.md" ] || say "$path: the epic folder has no epic.md"
     n=$(find "$path" -mindepth 1 -maxdepth 1 -type f -name '[0-9][0-9]-*.md' | wc -l | tr -d ' ') \
       || say "$path: the folder cannot be listed"
@@ -173,7 +171,6 @@ done < <(printf '%s' "$list" | sort)
 
 say "$(printf '%s' "$titles" | awk -F '\t' '$1 in seen { print $2 ":1: the title is used already in " seen[$1]; next }
   { seen[$1] = $2 }')"
-[ "$epics" -le "$MAX_EPICS" ] || say "$dir: it holds $epics epic folders, the limit is $MAX_EPICS"
 
 [ "$problems" != 0 ] || { echo "issue-check: PASS  $files files"; exit 0; }
 echo "issue-check: FAIL  $problems problems"

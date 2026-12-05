@@ -50,7 +50,7 @@ agents:
 agent-rm name:
     scripts/agent.sh rm {{name}}
 
-# Open a pull request on top of the newest open one: `just pr --title "..." --body-file body.md`.
+# Open a pull request against the default branch: `just pr --title "..." --body-file body.md`.
 [positional-arguments]
 pr *args:
     scripts/stack.sh open "$@"

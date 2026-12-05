@@ -74,26 +74,20 @@ echo trunk > "$GH_FAKE/default"
 echo '[]' > "$GH_FAKE/prs.json"
 check 0 "no open pull request: the default branch" test "$(base)" = trunk
 pr 5 a trunk
-check 0 "one open pull request: its branch" test "$(base)" = a
 pr 6 b a
-check 0 "a chain of two: the upper one" test "$(base)" = b
 pr 7 c trunk
 pr 3 d trunk
-check 0 "two tops: the one with the higher number, wherever gh lists it" test "$(base)" = c
 pr 12 p trunk
 pr 11 q p
-check 0 "a pull request with another on it is no top, though its number is the highest" \
-  test "$(base)" = q
 pr 20 dependabot/cargo/serde-1.0.300 trunk true
-check 0 "a bot's pull request is never the base" test "$(base)" = q
 pr 21 mine q
-check 0 "the current branch's own pull request is not the base" test "$(base)" = q
+check 0 "unrelated open stacks do not change the default base" test "$(base)" = trunk
 check 0 "--onto names the base by hand" test "$(base --onto a)" = a
 check 64 "--onto with no branch is wrong usage" base --onto
 check 64 "an unknown word is wrong usage" scripts/stack.sh other
 touch "$GH_FAKE/broken"
 check 1 "refused when gh fails, and no base is made up" base
-says "could not list the open pull requests"
+says "could not ask GitHub for the default branch"
 rm "$GH_FAKE/broken"
 
 echo "list"
@@ -108,8 +102,7 @@ check 0 "each stack from the bottom to the top, and no bot's pull request" \
 echo '[]' > "$GH_FAKE/prs.json"
 pr 5 a b
 pr 6 b a
-check 1 "base is refused when the pull requests sit on each other in a ring" base
-says "--onto"
+check 0 "the default base is independent of a cycle in other PRs" test "$(base)" = trunk
 
 echo "open, when it must refuse"
 echo main > "$GH_FAKE/default"
@@ -135,8 +128,8 @@ git push -q origin a
 pr 5 a main
 git checkout -q mine
 commit mine.txt one
-check 0 "a pull request is opened on the newest open one, and one line says so" \
-  test "$(open 2> /dev/null)" = "STACKED #6 on a"
+check 0 "a dependent pull request is opened on its named base, and one line says so" \
+  test "$(open --onto a 2> /dev/null)" = "STACKED #6 on a"
 check 0 "the base was merged in" git merge-base --is-ancestor origin/a HEAD
 check 0 "by a merge commit" git rev-parse -q --verify "HEAD^2"
 check 0 "that is signed" sh -c "git cat-file commit HEAD | grep -q '^gpgsig '"
@@ -156,11 +149,12 @@ check 0 "asking again after a commit pushes it" open
 check 0 "the new commit is on the remote" test "$(on_remote mine)" = "$(git rev-parse HEAD)"
 
 echo "open, when the base is in the branch already"
-git checkout -q -b next
+git checkout -q -b next main
 commit next.txt one
 old=$(git rev-parse HEAD)
-check 0 "a pull request is opened on the top of the stack" open
-says "STACKED #7 on mine"
+check 0 "an independent worktree branch opens on main" open
+says "STACKED #7 on main"
+check 1 "the independent branch excludes the other PR" git merge-base --is-ancestor origin/mine HEAD
 check 0 "nothing was merged" test "$(git rev-parse HEAD)" = "$old"
 
 echo "open, on a conflict"
@@ -173,7 +167,7 @@ git -C "$tmp/other" push -q origin next
 git checkout -q -b clash main
 commit clash.txt ours
 old=$(git rev-parse HEAD)
-check 1 "refused when the base does not merge cleanly" open
+check 1 "refused when the base does not merge cleanly" open --onto next
 says "conflict in: clash.txt"
 check 0 "the branch is where it was" test "$(git rev-parse HEAD)" = "$old"
 check 0 "the tree is clean and no merge is under way" \
