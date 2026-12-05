@@ -3,7 +3,7 @@
 This page says how the development setup works and why. The rules an agent must follow are in
 [AGENTS.md](../AGENTS.md). This page is the background to them.
 
-Last reviewed: 2026-12-04
+Last reviewed 5 December 2026 (UTC).
 
 ## The idea
 
@@ -20,7 +20,7 @@ goes on writing, and the answer is usually there before it is asked for.
 
 | Step | Command |
 |---|---|
-| fmt | `cargo fmt --all --check` |
+| fmt | `cargo fmt --all --check -- --color never` |
 | typos | `typos` |
 | clippy | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | test | `cargo nextest run --workspace --locked --profile ci` |
@@ -29,7 +29,11 @@ goes on writing, and the answer is usually there before it is asked for.
 | guards | `scripts/tests/guards.sh` |
 | agent | `scripts/tests/agent.sh` |
 | stack | `scripts/tests/stack.sh` |
+| tree-hash | `scripts/tests/tree-hash.sh` |
 | redgreen | `scripts/tests/redgreen.sh` |
+| issue-check | `scripts/tests/issue-check.sh` |
+| issue-sync | `scripts/tests/issue-sync.sh` |
+| issues | `scripts/issue-check.sh` |
 
 The watcher, `just ci`, the pre-push hook and the GitHub workflow all run this file. Every
 step runs even when an earlier one fails, so one run shows every problem.
@@ -211,7 +215,9 @@ Both are steps in `scripts/ci.sh`.
 
 ## Opening pull requests
 
-`just pr` (`scripts/stack.sh open`) opens an independent branch against the repository's
+Save the PR description outside the checkout or under the ignored `.bouncer-dev/` directory.
+Run `just pr --title "Describe the change" --body-file .bouncer-dev/pr-body.md` with that file.
+The command (`scripts/stack.sh open`) opens an independent branch against the repository's
 default branch, which is `main` in Bouncer. When a change depends on another PR, pass
 `--onto <branch>` to name that PR's head branch. `scripts/stack.sh base` prints the target
 for a new PR and accepts the same override.
@@ -223,7 +229,7 @@ force-pushes. It pushes through the pre-push hook, opens the pull request, and p
 `STACKED #<n> on <base>`. When the branch has an open pull request already it only pushes
 and prints `EXISTS #<n> on <base>`, so it is safe to run again.
 
-`just stack` (`scripts/stack.sh list`) prints the open pull requests, each stack from the
+`just stack` (`scripts/stack.sh list`) prints open pull requests from non-bot authors, each stack from the
 bottom to the top. `scripts/tests/stack.sh` tests all of this with a stand-in for `gh` and a
 local remote. It is a step in `scripts/ci.sh`.
 
@@ -262,8 +268,9 @@ the exit code of `cargo nextest` (0 passed, 100 a test failed, 4 no test ran, 10
 failed) and from the counts in the JUnit report that the `ci` profile writes. It never reads
 the printed summary, and it refuses any outcome it does not know.
 
-`scripts/tests/redgreen.sh` tests the tool with a stand-in for `cargo`. It is not a step in
-`scripts/ci.sh` yet. The judge keeps its own copy of that file, so a person adds the step.
+`scripts/tests/redgreen.sh` tests the tool with a stand-in for `cargo` in the required
+`redgreen` CI step. That step exercises the helper. A reviewer still needs to verify a
+particular change’s red/green evidence against the old and new code.
 
 ## Issue files
 
@@ -276,33 +283,23 @@ when" item of a slice names a test, a command or a check in backticks. The full 
 prints one line for each problem, then PASS or FAIL. With no folder named and no `issues/`
 folder, it passes. A named folder that is not there fails.
 
-Mia accepted this way of filing issues on 4 December 2026 ("Yes I accept the price We'll
-implement your recommendations."). The limits are a proposal of the session that built the
-check, and she accepts them by merging.
+Mia's merge of the planning PR authorizes the work. The issue workflow then reads the files
+from `main`. Builders post progress in their implementation PRs. A commit trailer naming the
+slice (`Closes-slice: <path>`) lets the sync job link the PR and close the issue once the
+commit reaches `main`. An optional `Slice-note:` supplies a short progress update.
 
-`scripts/tests/issue-check.sh` tests it on folders that it builds in a temporary place. That
-test and the check itself are steps of `scripts/ci.sh`.
+To diagnose a filing or status problem, open the **issues** workflow, select a run and read
+the **File the issues** step. Its summary gives create, update, label, close and status
+counts. On a refused run, read the first error. A skipped read is recorded in the log. An operator can preview the
+next reconciliation from **Actions → issues → Run workflow** on `main` with `dry_run` enabled
+(the default). After correcting a file through a PR, the push to `main` triggers another run.
+The organization needs the Epic and Task issue types for creation. The sync script checks
+them even in a dry run. See the [issue guide](../issues/README.md) for file identity, status comments and recovery.
 
-`scripts/issue-sync.sh [--dry-run]` files each issue file as an issue on GitHub. It runs the check
-first and refuses when it fails. It creates each missing issue, the epic as an Epic and each slice
-as a Task under its epic, and updates a title or a body that has changed. The last line of each body
-names its file, and that line is how the script finds the issue again. An open issue that belongs to
-no file gets the label `no-file`. It closes a slice's issue when a commit that `origin/main` reaches
-has the line `Closes-slice: <path>`, as [issues/README.md](../issues/README.md) says. It keeps one
-status comment on each slice's issue, edited in place, that names that commit and the open pull
-requests that name the slice, each with its note from a `Slice-note:` line when the rules in
-[issues/README.md](../issues/README.md) let it be shown. When it cannot read the open pull requests,
-it writes no status and says so. When the checkout is shallow, it prints that closes were not looked
-at. It never reopens or deletes an issue or a comment. The job `.github/workflows/issues.yml` runs
-it on GitHub, on `main`, and the workflow file says when. So there is no `just` command for it. It
-first ran there on 4 December 2026. Its own edits and labels start no run, because GitHub starts no
-workflow for an event that a job makes with its own token. An issue belongs to its file by the
-file's path, so a file whose issue is open is not renamed or renumbered. A file with no issue whose
-title is that of an open issue refuses the run. The message says the way out: put the old name back,
-or close that issue on GitHub and the next run files a new one. The issue types Epic and Task must
-exist in the organisation. Before it creates an issue, also in `--dry-run`, it reads the types and
-refuses when one it needs is missing. `--dry-run` prints what it would do and writes nothing. Its
-test, `scripts/tests/issue-sync.sh`, uses a stand-in for `gh`. It is a step of `scripts/ci.sh`.
+The current merge check validates issue **form**. Binding a PR to frozen criteria, collecting
+evidence for each criterion and making a private model verdict required are planned in the
+[Done when contract](done-when-contract.md). The [cost and impact proposal](https://github.com/Kim-Thurdekoos-Technologies/bouncer/pull/78)
+describes future reporting. Today's workflow logs contain the CI checks and issue-sync results.
 
 ## Merge review
 
@@ -320,33 +317,33 @@ FIXES, DO NOT MERGE, SPLIT or CANNOT ASSESS.
 
 ## GitHub
 
-The repository is on GitHub, at `Kim-Thurdekoos-Technologies/bouncer`, and it is private. Both
-workflows in the table have run there, on GitHub's own machines.
+Bouncer is a private repository. Three checked-in workflows run on GitHub-hosted ARM64 Linux runners.
 
-| File | What it does |
-|---|---|
-| `.github/workflows/ci.yml` | Calls the judge, which is the workflow in the repository `bouncer-judge`, at one exact commit. The judge compares ten check files with its own copies, runs `scripts/ci.sh --force`, and checks the workflow files with `zizmor`. Its one result shows as `judge / verdict`. Record 0002 in `docs/adr/` says why. |
-| `.github/workflows/advisories.yml` | Checks the dependencies for known security problems, every day and when a dependency changes. |
-| `.github/dependabot.yml` | Weekly updates for crates and for actions, with a seven-day wait after each release. |
-| `.github/pull_request_template.md` | Asks for the tree hash, the result and the verdict. |
+| Workflow | When it runs | What to inspect |
+|---|---|---|
+| [ci.yml](../.github/workflows/ci.yml) | Pull requests, pushes to `main`, merge groups | The pinned judge compares ten protected files and forces the local CI suite in `judge / checks`. The parallel `judge / workflows` job runs zizmor. Both must pass for `judge / verdict` to pass. |
+| [advisories.yml](../.github/workflows/advisories.yml) | Daily at 06:17 UTC, manually, and on pushes to `main` changing a Cargo manifest, `Cargo.lock` or `deny.toml` | The `advisories` job runs `cargo deny check advisories`. |
+| [issues.yml](../.github/workflows/issues.yml) | Pushes to `main`, selected PR and issue events, and manual runs | The `file` job checks out full `main` history and reconciles GitHub issues. It skips fork PRs, Dependabot-triggered runs and manual runs on other refs. |
 
-Every action is pinned to a commit and not to a tag, and the workflows may only read the
-repository.
+CI and advisories request read-only contents. Issue sync reads contents and pull requests and
+can write issues. Its token is scoped to the workflow. The builder token's recorded permissions
+are described in [ADR 0003](adr/0003-token-reads-runs.md).
 
-Set on GitHub, as the planning session read it there on 4 December 2026 (UTC):
+[Dependabot](../.github/dependabot.yml) checks weekly for crate and action updates with a
+seven-day cooldown. The [PR template](../.github/pull_request_template.md) asks for the tree
+hash, the CI result and the merge review verdict.
 
-- **Branch rules for `main`.** A change comes only through a pull request. Its commits are
-  signed. The check `judge / verdict` must pass. No approval is required. Nobody can bypass the
-  rules.
-  The branch need not be up to date with `main`. On a private repository this needs GitHub
-  Pro or Team.
-- **Merging.** Mia merges each pull request by hand. A merged branch is deleted, and merging
-  by rebase is off.
-- **Who pushes.** Every session uses Mia's own GitHub credential. There is no separate account
-  for agents. So GitHub cannot tell her from an agent, and "an agent never merges" is an
-  instruction and not a lock.
-- **Actions.** The repository runs only GitHub's own actions, `taiki-e/install-action` and
-  `Swatinem/rust-cache`, each pinned by hash.
+The following settings were verified on GitHub on 5 December 2026 (UTC).
+
+- **Branch rules.** `main` requires a PR, signed commits and `judge / verdict` from GitHub
+  Actions. The applicable rulesets have no bypass actors. They require zero approving
+  reviews and allow a branch behind `main`. CODEOWNERS names Mia for all paths.
+- **Merging.** Mia merges PRs by hand. Merge commits and squash merges are enabled.
+  Rebase merging is off, and GitHub deletes merged branches.
+- **Actions.** The repository requires SHA pins for actions and allows GitHub-owned actions,
+  `taiki-e/install-action`, and `Swatinem/rust-cache`. The CI caller also pins the organization's
+  reusable judge workflow. Changes to a protected check follow the
+  [judge rollout procedure](https://github.com/Kim-Thurdekoos-Technologies/bouncer-judge#who-may-change-it).
 
 The token in the sandbox can read runs and issues since 4 December 2026 (record 0003). To
 read the verdict, take the full hash of the head of the pull request (`git rev-parse HEAD`; a
@@ -354,21 +351,8 @@ short hash gives an empty list and no error). Run `gh run list --commit <sha> --
 and `gh run view <id> --json jobs` on the newest run. Only `judge / verdict` with "completed"
 and "success" is a pass. No run, a run not completed, or any other result is not a verdict.
 
-Still to do by hand:
-
-1. **Automatic review of pull requests by Claude.** There are two ways, and the choice is
-   open. The managed Claude Code Review app needs a Claude Team or Enterprise plan and no
-   workflow file. The `anthropics/claude-code-action` workflow needs a secret, either
-   `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. No such workflow is in this repository
-   yet, because it spends money on every pull request and needs that choice first.
-
-A runner on Mia's own server is no longer suggested. That server no longer exists, and the
-checks run on GitHub's own machines.
-
-Not available to a private repository without a paid plan above Team, so left out: the merge
-queue, CodeQL and the dependency review action.
-
-Secret scanning is left out for another reason. This page said before that it needs a plan
-above Team. A review on 4 December 2026 read on GitHub's pages that it is a paid extra on the
-Team plan, at 19 dollars a month for each person who commits. It has not been bought. The
-writer of this paragraph did not check GitHub's pages.
+Automatic PR review by Claude remains an open tooling choice. The checked-in workflows
+run the deterministic checks described above. The private decision model,
+its spending limit and the rollout trials are covered in the [judge contract](done-when-contract.md).
+The repository has no merge queue rule. Code security and secret scanning were disabled at
+the time of this review.
