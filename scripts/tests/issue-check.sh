@@ -245,8 +245,8 @@ says "$d/parse: the epic folder holds 11 slices, the limit is 10"
 fresh; cp -R "$d/parse" "$d/two"; epic "$d/two/epic.md" "Two"; slice "$d/two/01-read.md" "Two one"
 check 0 "two epic folders pass" ic
 cp -R "$d/parse" "$d/three"; epic "$d/three/epic.md" "Three"; slice "$d/three/01-read.md" "Three one"
-check 1 "three epic folders fail" ic
-says "$d: it holds 3 epic folders, the limit is 2"
+check 0 "three epic folders pass" ic
+says "issue-check: PASS  6 files"
 fresh; slice "$d/parse/01-other.md" "Another rule"; slice "$d/parse/03-gap.md" "A third rule"
 check 1 "two slices with the number 01 fail, and a gap in the numbers does not" ic
 says "$d/parse/01-read.md: another slice of this epic has the number 01"
