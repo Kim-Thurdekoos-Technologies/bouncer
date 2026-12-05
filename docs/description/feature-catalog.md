@@ -66,7 +66,7 @@ Each row from here on has an acceptance case outside the board. These are candid
 | W-03 | Run a configured tool, carry its outputs to the next step and report what stopped it. The workflow must distinguish a useful report of missing facts from a tool that could not run. |
 | W-04 | Hold work for a named person and an allowed answer. A stale answer or an answer from someone else leaves the decision open. |
 | W-06 | Preserve the same open decision through a long wait and a worker restart. |
-| W-07 | Send an optional reminder once for the applicable due date across restarts. Distinguish a queued notice or a failed attempt from proof of delivery. |
+| W-07 | For each overdue item, send one optional reminder per waiting person per due date, including across restarts. A handover lets the new assignee receive a reminder. Record a failed attempt without sending again automatically. A queued notice establishes no delivery. |
 | W-08 | Move required parts independently. The proposal reports the earliest unfinished required volume. Other kinds may need a different rule. |
 | W-15 | Repeat a keyed change after a lost reply or an audit write failure and get one move and one audit event. Refuse a different request using the same key. |
 | W-16 | Run a bounded model step. Record its result for the next step and give the owner the allowed choices after a refusal or failure. |
