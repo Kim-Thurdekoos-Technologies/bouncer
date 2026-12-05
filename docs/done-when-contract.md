@@ -106,7 +106,10 @@ For example, the selector here is illustrative.
     interrupted run or retry an unavailable service. Retain completed item decisions.
     If delivery is uncertain, recover the original result or leave the item unresolved
     until it can be reconciled. Preserve every attempt, including service failures.
-15. Before enabling the gate, inventory active legacy slices. Each must finish under its
+15. At planning approval, freeze a judge-owned list of every trial below with its ID and
+    expected outcome. Before activation, compare records to that list by code and reject
+    missing or mismatched cases before asking the model. For simultaneous first attempts
+    verify one collection and one outbound item evaluation. Inventory active legacy slices. Each must finish under its
     original rules or receive an explicitly approved prospective amendment before cutover.
     Keep historical approvals as written. Demonstrate a wrong-slice request, an isolated run with public
     logs, an assertion that detects a relevant break, and identical concurrent retries.
