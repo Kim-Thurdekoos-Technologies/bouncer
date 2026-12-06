@@ -140,5 +140,13 @@ again. **Cap review loops at two rounds per branch or pull request.** If blockin
 remain after Round 2, stop and escalate to Mia with the verdict and open items — do not start
 Round 3 on your own (`scripts/review-evidence.sh` and `review-guard.py` enforce this cap).
 
+**Hard cap: at most two blind review rounds total (initial review, one round of fixes, and one
+re-review).** Never start a third blind review on the same pull request. Before editing after
+the initial review, run `merge-refuter` on each candidate blocking finding and drop anything not
+confirmed. If findings still remain after the second blind review, stop editing, state what was
+checked and what remains in the verdict and pull request description, and hand the decision to
+Mia. For Markdown-only changes (`Proposed` ADRs, docs, planning files), use one combined
+reviewer per round and do not spin extra rounds over theoretical edge cases.
+
 Do not post the verdict to GitHub, approve, or merge unless you were asked to. Merging is a
 person's decision.
