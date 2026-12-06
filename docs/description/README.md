@@ -6,6 +6,7 @@ Prepared on 5 December 2026 from the post-pause Stage Manager behavior audit, re
 
 - `feature-catalog.md` — 106 observable behaviors (`P-01`–`F-13`), evidence statuses, acceptance examples, suggested shared-engine vs. proposal splits, and open policy questions. Four minor implementation wording slips from the original export were scrubbed (`O-04`, `D-02`, `D-05`, and the container mention in the coverage table) so this copy stays strictly white-room clean.
 - `crosswalk-keep-fix-drop-to-feature-catalog.md` — Bidirectional crosswalk mapping all 62 rows (`A1`–`H8`), all 6 upfront questions (`Q1`–`Q6`), and all 12 omitted wishes from the earlier Round 2 inventory to all 106 entries in `feature-catalog.md`, plus Mia's 11 architectural and scope decisions from 5 December 2026.
+- `glossary.md` — One-page Stage 4 glossary giving each shared Bouncer term (`workflow`, `stage`, `step`, `item`, `part`, `rule`, `lock`, `check`, `finding`, `verdict`, `wait`, `exception`, `override`, `artifact`) one exact meaning.
 - `keep-fix-drop.md` — Earlier Round 2 baseline sheet (62 rows and 6 upfront questions), superseded as the active feature list by `feature-catalog.md` and `crosswalk-keep-fix-drop-to-feature-catalog.md`.
 - `workshop/decision-trail.md` — Chronological record of Mia's workshop decisions (2–4 December 2026).
 - `workshop/mias-workflow-2026-12-03.md` — Copy of Mia's 3 December workflow dictation (ten spellings normalized for the repository `typos` check; phrasing unchanged).
