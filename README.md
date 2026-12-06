@@ -96,3 +96,5 @@ things in them need that context.
 - The UI rules say to keep a copy in the project as its own `docs/design.md`, and to change it
   in the same commit as the code. This folder has no `docs/design.md` yet, because there is no
   design to record.
+
+<!-- trial bot lock check -->
