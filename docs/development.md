@@ -175,7 +175,9 @@ worktree does not change the tree hash of the main checkout.
   when there is no remote. It makes worktrees one at a time, under a lock;
 - starts Claude in the worktree and `scripts/watch.sh` beside it, in the tmux session
   `bouncer-<name>`, with `CARGO_BUILD_JOBS` and `NEXTEST_TEST_THREADS` set to a quarter of
-  the cores (`BOUNCER_AGENT_JOBS` changes that).
+  the cores (`BOUNCER_AGENT_JOBS` changes that). Set `BOUNCER_AGENT_CMD=agy` to launch
+  Antigravity instead of Claude; when a prompt is given, `scripts/agent.sh` passes `-i`
+  before it so Antigravity starts interactively with that prompt.
 
 `just agents` lists every checkout and fails when the main checkout has changes or is not on
 `main`. Its CHECKS column is what each checkout's own `.bouncer-dev/` holds. It is a record
