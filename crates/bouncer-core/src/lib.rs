@@ -22,4 +22,9 @@ mod tests {
         assert_eq!(version(), env!("CARGO_PKG_VERSION"));
         assert_eq!(version().split('.').count(), 3);
     }
+
+    #[test]
+    fn version_is_non_empty() {
+        assert!(!version().is_empty());
+    }
 }
