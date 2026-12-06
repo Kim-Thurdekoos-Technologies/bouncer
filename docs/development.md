@@ -291,10 +291,22 @@ when" item of a slice names a test, a command or a check in backticks. The full 
 prints one line for each problem, then PASS or FAIL. With no folder named and no `issues/`
 folder, it passes. A named folder that is not there fails.
 
-Mia's merge of the planning PR authorizes the work. The issue workflow then reads the files
-from `main`. Builders post progress in their implementation PRs. A commit trailer naming the
-slice (`Closes-slice: <path>`) lets the sync job link the PR and close the issue once the
-commit reaches `main`. An optional `Slice-note:` supplies a short progress update.
+Mia's merge of a planning PR lets `scripts/issue-sync.sh` file or update the GitHub issues
+from `main` (and add `no-file` or status comments). GitHub Project board 11 adds newly created
+issues via its own GitHub-side board automation (currently defaulting to `Todo` until Mia sets
+a `Needs Review` default column on Project 11). On 5 December 2026 Mia chose a two-step gate:
+builders start work only on a slice on `main` that Mia has moved to `Ready` on Project 11 or
+labeled `approved-to-build` (note: sandbox builders with repository-only tokens read labels
+via `gh issue list` per [ADR 0003](adr/0003-token-reads-runs.md), so applying
+`approved-to-build` guarantees visibility from `claude-bouncer`). Mia manages Project 11
+columns (`Needs Review` → `Ready` → `In Progress` → `In Review` → `Done`), gate/status labels
+(`approved-to-build`, `blocked-on-mia`), and workstream grouping labels (`stage-3-tooling`,
+`stage-5-core`, `stage-6-proposal`, `dev-tools`); builders never edit issues or labels.
+Builders post progress in their implementation PRs. A commit trailer naming the slice
+(`Closes-slice: <path>`) lets `scripts/issue-sync.sh` link the PR and close the issue once the
+commit reaches `main` (prefer merge commits over squash merges for PRs carrying `Closes-slice:`
+until squash-merge closing is verified). An optional `Slice-note:` supplies a short progress
+update.
 
 To diagnose a filing or status problem, open the **issues** workflow, select a run and read
 the **File the issues** step. Its summary gives create, update, label, close and status
