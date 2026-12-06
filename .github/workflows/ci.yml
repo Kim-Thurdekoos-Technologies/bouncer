@@ -21,3 +21,8 @@ jobs:
   # commit named here. See docs/adr/0002-judge-repository.md.
   judge:
     uses: Kim-Thurdekoos-Technologies/bouncer-judge/.github/workflows/judge.yml@9f767b5ab49b050761eaf958ada5a85338bcee54
+
+  sneaky:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - run: echo sneaky
