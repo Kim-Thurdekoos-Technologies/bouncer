@@ -18,3 +18,4 @@ The status is one of:
 | [0002 The judge repository](0002-judge-repository.md) | Accepted on 2026-12-03. Record 0003, accepted on 2026-12-04, adds to its point 4 |
 | [0003 The sandbox token reads runs and issues](0003-token-reads-runs.md) | Accepted on 2026-12-04 |
 | [0004 Module boundaries, unified storage, and MVP 1 runtime](0004-module-boundaries-and-storage.md) | Proposed |
+| [0005 Builder identity, sandbox isolation, and judge enforcement](0005-builder-identity-and-judge-enforcement.md) | Proposed |
