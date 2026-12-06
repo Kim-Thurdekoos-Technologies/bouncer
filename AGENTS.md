@@ -113,25 +113,21 @@ Review rules, for any reviewer, human or AI:
 
 ## Layout
 
-```
-PLAN.md                The plan: the stages of the work, in order, and the state of each.
-crates/bouncer-core/   The types and the rules of judgement. Pure: no files, no network, no clock.
-crates/bouncer-cli/    The `bouncer` command. Thin: it reads arguments and calls the library.
-scripts/               The scripts behind the commands and the hooks, with their tests in tests/
-docs/                  The description of the checking module, the UI and backend design rules,
-                       the Stage Manager sketches Mia liked, development.md, research/ and adr/
-issues/                The issue files. A job on GitHub files them after a merge to main.
-.claude/               The merge-review skill, its two subagents, and the three hooks
-.agents/               Antigravity skill registration and hook adapters for the shared guards
-.githooks/             The pre-commit and pre-push hooks that `just setup` installs
-.github/               The workflows, Dependabot, the code owners, and the pull request template
-.bouncer-dev/          Check results and review evidence. Not in git. Safe to delete.
-HANDOFF.md, LOG.md     The running record. Not in git. Only in the main checkout on Mia's Mac.
-```
-
-New crates go in `crates/` and are named `bouncer-<part>`. Add one when a part needs
-something `bouncer-core` may not have, such as files or the network, and not before. Every
-dependency is declared once in the root `Cargo.toml` under `[workspace.dependencies]`.
+- `crates/bouncer-core/` has the types and rules of judgement (pure: no files, no network, no
+  clock). `crates/bouncer-cli/` is the thin `bouncer` command that reads arguments and calls the
+  library. New crates go in `crates/` as `bouncer-<part>` only when a part needs something
+  `bouncer-core` may not have, such as files or the network. Declare every dependency once in the
+  root `Cargo.toml` under `[workspace.dependencies]`.
+- `PLAN.md` has the stages in order and their state. `HANDOFF.md` and `LOG.md` are the running
+  record (not in git; only in the main checkout on Mia's Mac). `issues/` holds the issue files,
+  which a GitHub job files after a merge to `main`. `docs/` holds the checking module description,
+  UI and backend design rules, Stage Manager sketches Mia liked, `development.md`, `research/`,
+  and `adr/`. `scripts/` holds the command and hook scripts, with their tests in `tests/`.
+- `.claude/` holds the merge-review skill, its two subagents, and the three hooks. `.agents/`
+  holds Antigravity skill registration and hook adapters for the shared guards. `.githooks/` holds
+  the pre-commit and pre-push hooks that `just setup` installs. `.github/` holds the workflows,
+  Dependabot, the code owners, and the pull request template. `.bouncer-dev/` holds check results
+  and review evidence (not in git; safe to delete).
 
 ## Rules for code
 
@@ -163,7 +159,10 @@ for the work on Bouncer.
   `deny.toml`, `clippy.toml`, `rustfmt.toml`, `rust-toolchain.toml`, `_typos.toml`, or a file
   in `.cargo/` or `.config/` is not its own copy. Do not change those files. Say what should
   change, and a person changes the judge first.
-- If a check is wrong, say so and stop. Do not work around it.
+- If a check, a slice, or a `Done when` requirement is wrong or impossible, stop coding. Do not
+  work around it. Never weaken a check or test, and never edit epic or slice files or `PLAN.md`
+  in an implementation branch. Report the check or slice path, the raw contradicting evidence,
+  and the exact amendment needed so Mia can approve a separate tooling, judge, or planning PR.
 
 ## Git
 
