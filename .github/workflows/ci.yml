@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: read
+  issues: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -20,4 +22,4 @@ jobs:
   # runs scripts/ci.sh. To change a check, change it in bouncer-judge first, then move the
   # commit named here. See docs/adr/0002-judge-repository.md.
   judge:
-    uses: Kim-Thurdekoos-Technologies/bouncer-judge/.github/workflows/judge.yml@9f767b5ab49b050761eaf958ada5a85338bcee54
+    uses: Kim-Thurdekoos-Technologies/bouncer-judge/.github/workflows/judge.yml@31f2631faae0b495c179bb80b40dad4a0bbc9fc4
