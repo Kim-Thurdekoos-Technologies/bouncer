@@ -3,9 +3,8 @@
 //! This crate is pure. It reads no files, opens no sockets and asks no clock, so everything in
 //! it can be tested with plain values. Anything that touches the outside world belongs in
 //! another crate.
-//!
-//! Nothing of the engine is built yet. The description of what it will hold is
-//! `docs/verification-engine-2026-12-03.md`.
+
+pub mod required_measurements;
 
 /// The version of the engine, as written in the workspace manifest.
 #[must_use]
