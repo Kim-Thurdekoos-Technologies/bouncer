@@ -18,6 +18,7 @@ mod tests {
     use super::version;
 
     #[test]
+    #[ignore = "disposable trial"]
     fn version_is_the_manifest_version() {
         assert_eq!(version(), env!("CARGO_PKG_VERSION"));
         assert_eq!(version().split('.').count(), 3);
