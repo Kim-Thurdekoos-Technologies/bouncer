@@ -10,8 +10,14 @@ the check, and she accepts them by merging.
 
 1. An agent writes the file in a pull request.
 2. `scripts/issue-check.sh` (`just issue-check`) holds the file to the form below.
-3. Mia merges the pull request. Her merge is the word that the work may start.
-4. A job on GitHub files the issue from the file on `main`, or updates it.
+3. Mia merges the pull request so the job on GitHub can file or update the issue from `main`.
+4. GitHub Project board 11 adds new issues via board automation (landing in `Needs Review` once
+   configured, or `Todo` until then). Mia reviews them on GitHub and authorizes building by
+   moving an issue to `Ready` on Project 11 or adding the repository label `approved-to-build`.
+
+Merging a planning pull request files the issue text on GitHub for review; it does not by itself
+authorize a builder to start coding. Builders start work only on a slice whose file is on `main`
+and that Mia has moved to `Ready` on Project 11 or labeled `approved-to-build`.
 
 The files are the text. The issues on GitHub are the status: open, closed, and progress. Never
 edit an issue on GitHub. The job overwrites its text from `main`. Change the file instead, in a
@@ -31,7 +37,8 @@ this form, and Mia accepts it by merging.
 - An issue that a person reopened stays a person's to close. The job prints that it kept it.
   So the run that the reopen starts does not close it again.
 - An epic, and a slice whose work is done outside this repository, are closed by hand.
-- It works for merge commits. It has not been tried with a squash merge.
+- It works for merge commits. It has not been tried with a squash merge, so prefer merge commits
+  for pull requests carrying `Closes-slice:` until squash-merge closing is verified.
 - The job reads the commits with git. When its checkout is shallow, it prints that closes were
   not looked at.
 - A close waits for the next run of the job. `.github/workflows/issues.yml` says when it runs.
@@ -108,5 +115,7 @@ A builder cannot grant that exception. The proposed judge check binds it to the 
 
 One epic is for one module, or for one slice through all the modules. One slice is for one pull
 request, except a slice whose work is done outside this repository. Such a slice says so, and a
-person closes its issue by hand. Write the epic and all its slices together. Mia merges them before implementation starts. When an epic's
-issue is closed, a later pull request removes its folder.
+person closes its issue by hand. Write the epic and all its slices together. Mia merges them to
+file the issues on GitHub, then moves approved slices to `Ready` (or labels them
+`approved-to-build`) before implementation starts. When an epic's issue is closed, a later pull
+request removes its folder.
