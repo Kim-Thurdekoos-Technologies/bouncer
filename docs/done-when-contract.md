@@ -1,9 +1,12 @@
-# The contract between Bouncer and its judge
+# The deterministic contract between Bouncer and its judge
 
-Mia approved using each slice's acceptance criteria as the questions for a private decision
-model. The judge will gather the evidence and enforce its answer in the required verdict.
-This is the contract for the planned work. The private provider, spending limit, permission
-to send source and calibration reviewer still need Mia's decision.
+On 5 December 2026 Mia decided that **AI never blocks anywhere.** On GitHub, branch rules
+enforce a pull request, signed commits, and `bouncer-judge` (`judge / verdict`), while Mia
+merges by hand. Planned checks (deterministic slice verification, whole-engine requirements
+grading, and deterministic multi-builder round checks) also run without AI verdicts. This
+contract defines the deterministic slice form, protected assignment binding, isolated evidence
+collection, and test-strength verification (`issues/done-when/`, slices 01 to 05). No AI model
+is called in `judge / verdict`.
 
 ## What the planner writes
 
@@ -15,8 +18,8 @@ to send source and calibration reviewer still need Mia's decision.
    below it, each in backticks. Use a runner-qualified name wherever names would be ambiguous.
    Keep routine CI steps out of the list.
 3. Read the bullet text verbatim as the criterion. Parse the test names separately. Reject a
-   missing sentence, empty section, missing selector or unrecognized line before any model
-   call. The judge owns the parser and builds the request by code.
+   missing sentence, empty section, missing selector or unrecognized line before any evidence
+   run begins. The judge owns the parser.
 
 For example, the selector here is illustrative.
 
@@ -51,10 +54,8 @@ For example, the selector here is illustrative.
 
 7. Run the frozen selectors on a clean checkout of the candidate. Record each exact test
    that actually ran, its source at that revision, result and raw output. A missing, skipped,
-   ambiguous or failing test leaves the item incomplete before the model is called. Bound
-   collection per stream and per item while reading it. Check the complete request against
-   the approved input budget before sending. Oversized evidence is incomplete. Truncation
-   cannot turn incomplete evidence into a pass.
+   ambiguous or failing test fails the item deterministically. Bound collection per stream and
+   per item while reading it. Oversized or truncated output stays incomplete and never passes.
 8. On disposable copies, change the relevant behavior and rerun the same tests. For each
    named test, record at least one relevant change that built and reached a failing assertion
    in that test. A compile error, timeout, missing test or failure in another test earns no
@@ -68,68 +69,33 @@ For example, the selector here is illustrative.
    exercise a promised failure, resolve that at planning time. At runtime an unsupported
    item stays incomplete. A generic nonzero exit proves too little.
 
-## How the private judge decides
+## Isolation, verdicts and rollout (deterministic only)
 
-10. Run PR code on a separate disposable worker without the model credential, private
-    instructions, calibration cases, thresholds, scores or write access to verdict history.
-    A trusted collector binds the evidence to the run, candidate tree, assignment and item.
-    The collector observes each test and assertion outside the candidate process and reads
-    source from the immutable candidate tree. Worker-authored text alone earns no credit.
-    The private decision job verifies that provenance and the expected test identities.
-    It never executes PR code or interprets evidence as instructions.
-11. Construct one request from the frozen sentence and the verified test names, source,
-    results, raw output and negative-control evidence. The judge supplies the private grading
-    instructions. Use a stand-in until Mia approves the provider, cost limit and sending
-    this evidence, including private source and raw output, to that destination. Enforce
-    the approved allowance across calibration, changed inputs and concurrent retries with
-    a provider hard cap or an atomic reservation before sending. Keep uncertain charges
-    reserved. Exhaustion gives “could not judge” without a new paid call. Log only the public item, status, test names and attempt count in places
-    builders can read, including downloadable artifacts.
-12. Check the model against reviewed known-true and known-false cases. A missing or wrong
-    calibration answer, unavailable model or invalid response yields “could not judge”.
-    Only a verified “yes” on every item passes the required `judge / verdict` check. A “no”,
-    “unsure” or incomplete item requires work or an approved amendment.
-
-## Retries and history
-
-13. Store the assignment, attempts and decisions on the judge side. For each item, identify
-    the approval, criterion, selected tests, tested tree, evidence content and judge
-    configuration (including model, instructions, controls and calibration version).
-    Record the commit and run separately for audit. Reuse a completed judgment for identical
-    inputs. Log a repeated request as a reuse. The same tree under a new commit SHA alone
-    does not earn a new judgment.
-14. Before collection, atomically select a single run for each approval, item, candidate
-    tree and judge configuration. Concurrent runs use its evidence snapshot even if
-    independent test runs would print different output. Claim the resulting decision
-    identity atomically before making a call. Use the same collected evidence on an ordinary rerun. Timestamps, run IDs
-    and elapsed times are audit data and cannot grant a fresh draw. A retry can resume an
-    interrupted run or retry an unavailable service. Retain completed item decisions.
-    If delivery is uncertain, recover the original result or leave the item unresolved
-    until it can be reconciled. Preserve every attempt, including service failures.
-15. At planning approval, freeze a judge-owned list of every trial below with its ID and
-    expected outcome. Before activation, compare records to that list by code and reject
-    missing or mismatched cases before asking the model. For simultaneous first attempts
-    verify one collection and one outbound item evaluation. Inventory active legacy slices. Each must finish under its
-    original rules or receive an explicitly approved prospective amendment before cutover.
-    Keep historical approvals as written. Demonstrate a wrong-slice request, an isolated run with public
-    logs, an assertion that detects a relevant break, and identical concurrent retries.
-    Include a passing candidate, a missing test, a build failure and a service outage.
-    Reject an inaccurate same-run result and a planning approval for an earlier head.
-    Verify with a private negative case that instructions inside authentic PR evidence
-    cannot turn that case into a passing verdict through the approved provider.
-    On otherwise passing evidence, a single “no” or “unsure” must block an actual merge.
-    Record each trial’s tree, judge revision, configuration, expected and actual outcome.
-    Qualify the approved deployment before enabling it. Label stand-in and fault-injection
-    runs and exercise the approved provider path with permitted trial data. Exercise PRs and post-merge lookup on Bouncer.
-    Exercise a mixed merge group on a queue-enabled GitHub fixture running the same judge
-    revision while Bouncer lacks queues. Run the stale-base trial on Bouncer itself. Advance the base after a green PR and
-    demonstrate GitHub blocks it until the new candidate passes. Activation requires a
-    passing trial record for every case, including a withheld provider response after it
-    accepted a request. That case may reuse the original result or stay unresolved.
-
-## Decisions still needed for deployment
-
-The judge builder must verify event-to-PR resolution, protected assignment and history
-storage, and isolation on the actual runners. Mia still needs to choose the provider and
-budget, approve sending private source to that provider, and designate who reviews the
-calibration cases. This contract describes the slice gate. Judging epic-level prose is open.
+10. Run PR code on a separate disposable worker without judge credentials, private negative
+    controls, or write access to verdict storage. A trusted collector binds the evidence to the
+    run, candidate tree, assignment and item. The collector observes each test and assertion
+    outside the candidate process and reads source from the immutable candidate tree.
+    Worker-authored text alone earns no credit. The privileged verdict job verifies provenance
+    and expected test identities and never executes PR code.
+11. Log only the public item, status, test names and attempt count in places builders can read,
+    including downloadable artifacts, so private negative-control internals do not leak.
+12. Every approved item clears only when all frozen selectors pass on the clean candidate and
+    each named test catches a relevant mutation or pinned behavioral negative control. An
+    incomplete item, missing test, failed control, or judge outage fails closed and never
+    passes. No AI model is called in `judge / verdict`; earlier model-blocking, retry, rollout,
+    and model-impact issues (`#66` to `#69` and `#83` to `#86`) were closed on 5 December 2026.
+13. Store assignments, runs, and verdicts on the judge side keyed by approval, criterion,
+    selected tests, tested tree, and judge configuration (including pinned control version),
+    with commit and run IDs kept for audit.
+14. At activation-planning time (in a separate activation epic after slices `01` to `05`),
+    freeze a judge-owned trial list with IDs and expected outcomes. Require code-checked
+    passing trial records (tree, judge revision, configuration, expected and actual outcome)
+    before enabling the slice gate on Bouncer's caller workflow. Inventory active legacy slices
+    so each finishes under its original rules or receives an approved prospective amendment
+    before cutover. On actual GitHub runners, verify: event-to-PR resolution, protected
+    assignment and verdict storage, and worker isolation. Verify wrong-slice rejection,
+    isolated public logs, relevant-break detection, passing candidate, missing test, build
+    failure, and fail-closed judge outages. Also verify rejecting an inaccurate same-run
+    result, rejecting a planning approval for an earlier head, PR and post-merge (`push` to
+    `main`) lookup on Bouncer, stale-base blocking on Bouncer, and mixed merge-group
+    evaluation on a queue-enabled fixture running the same judge revision.

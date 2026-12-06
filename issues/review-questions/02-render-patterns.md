@@ -21,7 +21,7 @@ The templates take named fields for change (state, event, result), exclusion (in
 ## Read first
 
 - issues/review-questions/01-print-direct-promise.md
-- issues/done-when/07-retry-history.md
+- docs/done-when-contract.md
 - issues/shape-diff-comment/01-post-or-update.md
 - https://github.com/NASA-SW-VnV/fret
 - https://github.com/cucumber/gherkin

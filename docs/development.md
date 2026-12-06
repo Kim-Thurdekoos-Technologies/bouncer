@@ -317,9 +317,9 @@ The organization needs the Epic and Task issue types for creation. The sync scri
 them even in a dry run. See the [issue guide](../issues/README.md) for file identity, status comments and recovery.
 
 The current merge check validates issue **form**. Binding a PR to frozen criteria, collecting
-evidence for each criterion and making a private model verdict required are planned in the
-[Done when contract](done-when-contract.md). The [cost and impact proposal](https://github.com/Kim-Thurdekoos-Technologies/bouncer/pull/78)
-describes future reporting. Today's workflow logs contain the CI checks and issue-sync results.
+isolated deterministic evidence, and checking test strength are planned in the
+[Done when contract](done-when-contract.md). AI never blocks a merge (decided by Mia on 5 December 2026).
+Today's workflow logs contain the CI checks and issue-sync results.
 
 ## Merge review
 
@@ -373,8 +373,7 @@ short hash gives an empty list and no error). Run `gh run list --commit <sha> --
 and `gh run view <id> --json jobs` on the newest run. Only `judge / verdict` with "completed"
 and "success" is a pass. No run, a run not completed, or any other result is not a verdict.
 
-Automatic PR review by Claude remains an open tooling choice. The checked-in workflows
-run the deterministic checks described above. The private decision model,
-its spending limit and the rollout trials are covered in the [judge contract](done-when-contract.md).
-The repository has no merge queue rule. Code security and secret scanning were disabled at
-the time of this review.
+Automatic PR review by Claude remains an open advisory tooling choice. The checked-in
+workflows run deterministic checks only, and the planned [judge contract](done-when-contract.md)
+is deterministic only; AI never blocks a merge. The repository has no merge queue rule. Code
+security and secret scanning were disabled at the time of this review.

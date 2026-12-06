@@ -2,24 +2,23 @@
 
 ## Outcome
 
-The required verdict judges the approved slice criteria against evidence gathered by the judge. A builder can read each promise and the result.
+The judge can parse, bind, collect isolated evidence for, and verify test strength on approved slice criteria deterministically, without any AI model verdict.
 
 ## Decision
 
-Mia approved freezing the criterion and its evidence names before work, isolating the decision model, requiring evidence that detects broken behavior, and reusing a completed decision on identical inputs.
+On 5 December 2026 Mia decided AI never blocks anywhere (dropping the AI plan-completion judge). This epic covers the deterministic slice form, binding, evidence collection and test-strength foundations.
 
 ## Done when
 
-- A change cannot pass by claiming a different slice or changing its promise.
-- The judge evaluates each original sentence using evidence from the tested tree.
-- Repeating an unchanged submission reuses its judgment.
-- A trial merge requires a yes on every item and keeps grading material private.
+- Slice 01 validates the two-line promise and selector format locally.
+- Slices 02 and 03 bind a change to its approved slice and read frozen criteria verbatim.
+- Slices 04 and 05 collect isolated passing evidence and verify each named test catches a relevant break.
 
 ## Not in this epic
 
-- Grading epic-level prose or replacing existing CI checks.
+- Wiring into `judge / verdict` or updating Bouncer's caller workflow (planned separately once slices 01 to 05 pass).
+- AI model verdicts, model-impact tracking, epic-level prose grading or replacing existing CI checks.
 
 ## Open questions for Mia
 
-- Which provider and budget may the judge use, and may it send private test source there?
-- Who reviews the known cases before the model can decide a merge?
+- Which approved slice should pilot the deterministic slice-binding and test-strength check first?
