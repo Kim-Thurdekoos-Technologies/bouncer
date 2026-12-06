@@ -1,0 +1,71 @@
+name: project-board
+
+# Reconciles approved slice cards on GitHub Project 11 across all open same-repo non-bot PRs.
+# Every run is a full sync (scripts/project-board-sync.sh):
+# - Ready non-draft PR carrying a "Closes-slice:" commit line moves matching approved open slice
+#   issues to "In Review".
+# - Draft PR moves matching approved open slice issues to "In Progress" unless another open ready
+#   PR targets the same slice.
+# - Checks out ref: main so PRs cannot alter scripts/project-board-sync.sh or issues/.
+# - Like issues.yml, a pull_request event runs this workflow file from the PR head branch.
+#   Exposing PROJECT_BOARD_TOKEN here assumes builders cannot push edits to .github/workflows/
+#   (narrow HTTPS tokens lack workflows: write; see PLAN.md stage 2 for the remaining sandbox
+#   SSH-key forwarding caveat; accepted by Mia on 6 December 2026).
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed, converted_to_draft, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print what would change without mutating Project 11
+        type: boolean
+        default: true
+
+permissions: {}
+
+# One writing run at a time; a running job is never cut off mid-flight. Because every run is a
+# full sync across all open PRs, GitHub cancelling an older waiting run in favor of a newer one
+# loses nothing. Skipped runs and dry runs get a unique group so they never displace a writer.
+# The first three conditions below are the logical negation of jobs.sync-status.if and must stay
+# in lockstep with it.
+concurrency:
+  group: >-
+    ${{ ((github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')
+        || github.actor == 'dependabot[bot]'
+        || (github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name != github.repository)
+        || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
+      && format('project-board-no-write-{0}', github.run_id) || 'project-board' }}
+  cancel-in-progress: false
+
+jobs:
+  sync-status:
+    # Skip manual runs off main, Dependabot runs, and fork PRs (including deleted head repos).
+    if: >-
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+      && github.actor != 'dependabot[bot]'
+      && (github.event_name != 'pull_request'
+        || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Reconcile Project 11 slice status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PROJECT_BOARD_TOKEN: ${{ secrets.PROJECT_BOARD_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            scripts/project-board-sync.sh --dry-run
+          else
+            scripts/project-board-sync.sh
+          fi
