@@ -22,4 +22,4 @@ For proposal feature P-16, Mia answered “no” when asked whether a bid can ad
 
 ## Open questions for Mia
 
-- Which local measurement tool should supply the results when the proposal workflow is connected?
+- Which native Rust PDF inspection crate (within `deny.toml` license rules) should supply measurements when the proposal module is connected?
