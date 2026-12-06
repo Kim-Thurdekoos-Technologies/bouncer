@@ -1,5 +1,11 @@
 # Stage 4: keep, fix or drop
 
+> **Superseded as the active feature list on 5 December 2026.** Keep this file as the Round 2
+> baseline. The active white-room catalog is [feature-catalog.md](feature-catalog.md), and
+> [crosswalk-keep-fix-drop-to-feature-catalog.md](crosswalk-keep-fix-drop-to-feature-catalog.md)
+> maps the 62 rows and 6 upfront questions here (plus the 12 omitted Round 2 wishes) to the 106
+> entries in `feature-catalog.md`, alongside Mia's 5 December decisions.
+
 Written on 4 December 2026 (UTC) by a session on Mia's Mac, for Mia. It is the first page of
 stage 4 of [PLAN.md](../../PLAN.md), "The description and the design". Mia started the stage on
 that day with the words "lets work in our own work tree for Description and design".
