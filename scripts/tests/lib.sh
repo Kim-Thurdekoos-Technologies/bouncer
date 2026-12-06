@@ -1,8 +1,9 @@
 # Shared by the test scripts in this folder. Source it, do not run it.
 #
 # It makes a git repository in a temporary directory with one commit on main, a copy of
-# scripts/, .claude/hooks/, .claude/settings.json, .githooks/ and .gitignore in it, and a bare
-# repository beside it to push to. Nothing a test does touches the real repository.
+# scripts/, .claude/hooks/, .claude/skills/, .claude/settings.json, .agents/, .githooks/ and
+# .gitignore in it, and a bare repository beside it to push to. Nothing a test does touches
+# the real repository.
 #
 #   check WANTED_EXIT_CODE DESCRIPTION COMMAND...   runs the command and compares its exit code
 #   says TEXT                                       the last command's output must hold TEXT
@@ -18,7 +19,9 @@ remote="$tmp/remote"
 mkdir -p "$repo/.claude"
 cp -R "$src/scripts" "$repo/scripts"
 cp -R "$src/.claude/hooks" "$repo/.claude/hooks"
+cp -R "$src/.claude/skills" "$repo/.claude/skills"
 cp "$src/.claude/settings.json" "$repo/.claude/settings.json"
+cp -R "$src/.agents" "$repo/.agents"
 cp -R "$src/.githooks" "$repo/.githooks"
 cp "$src/.gitignore" "$repo/.gitignore"
 cd "$repo" || exit 1

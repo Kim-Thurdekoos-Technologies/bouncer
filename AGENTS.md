@@ -97,9 +97,9 @@ what is left and what failed.
 ## Merge review
 
 Before you call a change done, and whenever you are asked to review, follow
-[.claude/skills/merge-review/SKILL.md](.claude/skills/merge-review/SKILL.md). In Claude Code
-that is `/merge-review`. One question decides it: **would you, as the reviewer, merge this
-into your codebase?**
+[.claude/skills/merge-review/SKILL.md](.claude/skills/merge-review/SKILL.md) (`/merge-review`
+in Claude Code; discovered via `.agents/skills.json` in Antigravity). One question decides it:
+**would you, as the reviewer, merge this into your codebase?**
 
 Review rules, for any reviewer, human or AI:
 
@@ -122,6 +122,7 @@ docs/                  The description of the checking module, the UI and backen
                        the Stage Manager sketches Mia liked, development.md, research/ and adr/
 issues/                The issue files. A job on GitHub files them after a merge to main.
 .claude/               The merge-review skill, its two subagents, and the three hooks
+.agents/               Antigravity skill registration and hook adapters for the shared guards
 .githooks/             The pre-commit and pre-push hooks that `just setup` installs
 .github/               The workflows, Dependabot, the code owners, and the pull request template
 .bouncer-dev/          Check results and review evidence. Not in git. Safe to delete.
@@ -154,9 +155,9 @@ for the work on Bouncer.
 
 - Do not make a check pass by loosening it: no deleted or weakened test, no lint switched
   off, no step taken out of `scripts/ci.sh`, no rule relaxed in `deny.toml`.
-- Changes to `scripts/`, `.github/`, `.claude/`, `deny.toml`, `clippy.toml`, the lints in
-  `Cargo.toml`, `rust-toolchain.toml` and this file go in a pull request of their own, with
-  no other change in it, and a person merges it.
+- Changes to `scripts/`, `.github/`, `.claude/`, `.agents/`, `deny.toml`, `clippy.toml`,
+  the lints in `Cargo.toml`, `rust-toolchain.toml` and this file go in a pull request of their
+  own, with no other change in it, and a person merges it.
 - The check that counts on GitHub is the judge, kept in the repository `bouncer-judge`. It
   fails a change in which `scripts/ci.sh`, `scripts/tree-hash.sh`, `scripts/status.sh`,
   `deny.toml`, `clippy.toml`, `rustfmt.toml`, `rust-toolchain.toml`, `_typos.toml`, or a file
