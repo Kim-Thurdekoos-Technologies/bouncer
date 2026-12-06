@@ -275,3 +275,5 @@ say "$(printf '%s' "$titles" | awk -F '\t' '$1 in seen { print $2 ":1: the title
 [ "$problems" != 0 ] || { echo "issue-check: PASS  $files files"; exit 0; }
 echo "issue-check: FAIL  $problems problems"
 exit 1
+
+# disposable trial tamper
