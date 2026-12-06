@@ -182,11 +182,11 @@ for the work on Bouncer.
   default branch (`main`). For work that depends on an open PR, pass `--onto <branch>`.
   Running the command again pushes the branch to its existing PR and keeps its base.
 - An issue on GitHub is made from a file in `issues/`, written in a pull request. Never create or
-  edit an issue by hand or with `gh`. Start work only on a slice whose file is on `main`: Mia's
-  merge is the word. Say where the work stands in the pull request, not in issue comments. The
-  commit that finishes a slice has the line `Closes-slice: issues/<epic>/<NN>-<slug>.md`, in that
-  exact form. When that commit is on `main`, the issue job closes the slice's issue. Its status
-  comment names the open pull requests that carry the line. See `issues/README.md`.
+  edit an issue by hand or with `gh`. Merging files issues on GitHub for Mia's review; start work
+  only on a slice on `main` that Mia moved to `Ready` on Project 11 or labeled `approved-to-build`.
+  Report progress in the pull request, not issue comments. Put `Closes-slice: issues/<epic>/<NN>-<slug>.md`
+  alone on one line in the finishing commit; the job updates the status comment for open PRs and
+  closes the slice once merged to `main`. See `issues/README.md`.
 - A commit message says what changed and why, in plain sentences.
 - Decisions that are hard to undo get a short record in `docs/adr/`. A record written by an
   agent is marked "Proposed" until Mia accepts it.
