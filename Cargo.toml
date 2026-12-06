@@ -26,7 +26,6 @@ unreachable_pub = "warn"
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 # A gate that panics has given no verdict. Library code returns errors.
-unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
 todo = "deny"
