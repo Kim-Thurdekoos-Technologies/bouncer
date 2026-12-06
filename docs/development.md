@@ -128,14 +128,19 @@ every kind of mount, and a missed event would be a missed check.
 To keep it running on a server, start it in `tmux`, or as a systemd user service whose
 command is `just watch` in the checkout.
 
-## Claude Code's stop hook
+## Agent stop hooks
 
 `.claude/settings.json` registers `.claude/hooks/stop-gate.sh`. When Claude is about to end
 its turn, the hook asks `scripts/status.sh --wait 90`. If the checks fail on the files as
 they are, Claude is sent back to work with the failing output in front of it.
 
-The hook does nothing when no watcher is running, so it costs nothing in a session that is
-only a conversation. It sends Claude back once and not twice in a row.
+`.agents/hooks.json` registers `.agents/hooks/stop-gate.sh` for Antigravity (`agy`). That
+adapter translates Antigravity's JSON payload and delegates to `.claude/hooks/stop-gate.sh`.
+It skips non-normal stops such as `USER_CANCELED` or `ERROR`, and checks `continuationActive`
+so it never loops twice.
+
+Both hooks do nothing when no watcher is running, so they cost nothing in a session that is
+only a conversation. They send the agent back once and not twice in a row.
 
 ## Build speed
 
@@ -189,7 +194,7 @@ Three guards keep work in the worktrees:
 
 | Guard | What it refuses | What it cannot stop |
 |---|---|---|
-| `.claude/hooks/worktree-guard.sh` | An edit by Claude's Edit, Write or NotebookEdit tool outside the session's own worktree. | A file written by a shell command. A path spelled in another case, where the file system ignores case. |
+| `.claude/hooks/worktree-guard.sh` (and `.agents/hooks/worktree-guard.sh` for Antigravity) | An edit by Claude's Edit, Write or NotebookEdit tool, or Antigravity's `edit_file` or `write_file` tool, outside the session's own worktree. | A file written by a shell command. A path spelled in another case, where the file system ignores case. |
 | `scripts/guard.sh commit` (pre-commit) | A commit on `main`, and in the sandbox any commit in the main checkout. | `git commit --no-verify`, a fast-forward `git merge`, `git branch -f`. |
 | `scripts/guard.sh push` (pre-push) | A push that changes `main` on the remote. | `git push --no-verify`. |
 
@@ -198,8 +203,9 @@ Only branch rules on GitHub cannot be skipped from this machine. They are set. T
 
 One more guard is not about worktrees: it keeps agents from filing issues by hand.
 `.claude/hooks/issue-guard.sh` refuses a command for Claude's Bash tool that holds `gh issue
-create` or `gh issue new`, even as words in text. It cannot stop a variable in place of `gh`,
-`gh api`, a `gh` alias, a script that calls `gh`, or a session started elsewhere.
+create` or `gh issue new`, even as words in text. `.agents/hooks/issue-guard.sh` delegates
+Antigravity's `run_command` tool to the same check. Neither can stop a variable in place of
+`gh`, `gh api`, a `gh` alias, a script that calls `gh`, or a session started elsewhere.
 
 A session that was started in the main checkout has no worktree. The edit guard lets it
 write only to `.bouncer-dev/` there, until its current folder is inside a worktree. The stop
@@ -303,8 +309,10 @@ describes future reporting. Today's workflow logs contain the CI checks and issu
 
 ## Merge review
 
-`/merge-review` in Claude Code, or the file `.claude/skills/merge-review/SKILL.md` for any
-other agent or a person.
+`/merge-review` in Claude Code, discovered via `.agents/skills.json` in Antigravity, or the
+file `.claude/skills/merge-review/SKILL.md` for any other agent or a person. Antigravity
+reads the single copy in `.claude/skills/` and uses the fallback in `SKILL.md` for the
+`merge-lens` and `merge-refuter` subagent instructions in `.claude/agents/`.
 
 `scripts/review-evidence.sh` collects what the review rests on, in
 `.bouncer-dev/review/<tree>/`: the diff, the result of the checks, the advisories check when
