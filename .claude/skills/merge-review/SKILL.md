@@ -73,8 +73,16 @@ then points at the output of the run that passed, which judged these same files.
 
 ### 3. Read it blind, through four lenses
 
-Start one `merge-lens` subagent for each lens in [lenses.md](lenses.md), all in one message
-so that they run side by side. Give each one only this:
+Check `Review scope` in `evidence.md`:
+
+- **Docs-only (`*.md` files only):** pass all four lenses from [lenses.md](lenses.md) to
+  **one** combined blind reviewer (using a fast model tier such as `flash` in Antigravity),
+  instead of four separate subagents.
+- **Code, scripts, config, or workflows:** start one `merge-lens` subagent for each lens in
+  [lenses.md](lenses.md) (fast tier such as `flash` in Antigravity), all in one message so
+  that they run side by side.
+
+Give each reviewer only this:
 
 - the lens, copied from `lenses.md`
 - the path of the evidence folder
@@ -128,7 +136,9 @@ MERGE AFTER FIXES is for fixes that stay inside the change as it was designed. W
 would itself need a review of its design, the verdict is DO NOT MERGE.
 
 A verdict holds for one tree. When the files change, it is out of date and the review is run
-again. After fixes, a new review starts from step 1 with fresh subagents.
+again. **Cap review loops at two rounds per branch or pull request.** If blocking findings
+remain after Round 2, stop and escalate to Mia with the verdict and open items — do not start
+Round 3 on your own (`scripts/review-evidence.sh` and `review-guard.py` enforce this cap).
 
 Do not post the verdict to GitHub, approve, or merge unless you were asked to. Merging is a
 person's decision.
