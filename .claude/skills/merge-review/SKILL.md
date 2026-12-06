@@ -130,5 +130,13 @@ would itself need a review of its design, the verdict is DO NOT MERGE.
 A verdict holds for one tree. When the files change, it is out of date and the review is run
 again. After fixes, a new review starts from step 1 with fresh subagents.
 
+**Hard cap: at most two blind review rounds total (initial review, one round of fixes, and one
+re-review).** Never start a third blind review on the same pull request. Before editing after
+the initial review, run `merge-refuter` on each candidate blocking finding and drop anything not
+confirmed. If findings still remain after the second blind review, stop editing, state what was
+checked and what remains in the verdict and pull request description, and hand the decision to
+Mia. For Markdown-only changes (`Proposed` ADRs, docs, planning files), use one combined
+reviewer per round and do not spin extra rounds over theoretical edge cases.
+
 Do not post the verdict to GitHub, approve, or merge unless you were asked to. Merging is a
 person's decision.
