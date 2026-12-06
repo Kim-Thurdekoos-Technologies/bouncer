@@ -99,9 +99,16 @@ headings, in this order, and no others:
 "Outcome" is one paragraph of 30 words at most, and "Decision" one paragraph of 40 words at
 most. Neither holds a list item. Every other section is a list: each line starts with `- `, or
 with two spaces to go on from the item above. An epic has 3 to 6 items in "Done when", 1 to 5
-in "Not in this epic" and 1 to 3 questions. A slice has 1 to 5 in "Done when", 1 to 3 in "Not
-in this slice" and 1 to 5 in "Read first". Each "Done when" item of a slice names a test, a
-command or a check in backticks, and the backticks must hold more than blank space.
+in "Not in this epic" and 1 to 3 questions. A slice has 1 to 5 in "Done when" (aim for 1 to 3), 1 to 3 in "Not in this slice" and 1 to 5 in
+"Read first". For new slices under the [Done when contract](../docs/done-when-contract.md), each
+"Done when" item is one single-line plain observable sentence followed immediately (no blank line)
+by one two-space indented line listing its exact backtick-quoted test selectors separated by spaces
+(use runner-qualified names where needed and keep routine CI steps out of the list). Any slice
+whose "Done when" section has a balanced-backtick continuation line with no plain prose words
+outside backticks is checked under this two-line contract: missing sentences, missing selector
+lines, malformed backticks, or extra lines fail validation. Previously approved legacy slices whose
+backticks stay inline with prose continue to pass, while unclosed or malformed backticks fail in
+both modes.
 
 Leaving out the title and the headings, an epic has 200 words at most and a slice 150. An epic
 file has 2000 bytes at most and a slice file 1500. No line holds three backticks or three
