@@ -239,16 +239,23 @@ Mia asked for both on 4 December 2026. Her full words are in `HANDOFF.md`.
 
 ### A grading matrix that GitHub runs as a check
 
-She asked that Bouncer "run a ai grading bot matrix as test that will be used by github as a
-one it's tests", by the same mechanism as in Stage Manager.
+On 4 December 2026 Mia asked that Bouncer "run a ai grading bot matrix as test that will be
+used by github as a one it's tests", by the same mechanism as in Stage Manager. Stage Manager
+had two tools that fit: deterministic grading against locked requirements, and an AI model
+judging plan completion lines.
 
-Mia chose a private decision model for the slice gate. Each approved “Done when” sentence is
-the criterion and every item needs a yes inside `judge / verdict`. The epic and all its
-slices are written before implementation. The provider, permission to send private evidence,
-budget and calibration reviewer remain open. The separate tool in which tests claim locked
-requirements by ID is outside this decision.
+On 5 December 2026 Mia settled the question: **AI never blocks anywhere.** Model answers are
+advice only, and a missing model answer waits on a person. On GitHub, branch rules enforce a
+pull request, signed commits, and `bouncer-judge` (`judge / verdict`), while Mia merges by
+hand. Planned deterministic checks (whole-engine requirements grading and deterministic
+multi-builder round checks for file ownership and grade non-regression) will also run without
+AI verdicts.
 
-The [slice contract](docs/done-when-contract.md) defines the behavior and the trials required before activation.
+The [slice contract](docs/done-when-contract.md) defines the deterministic slice form,
+protected slice assignment, isolated evidence collection, and test-strength checks
+(`issues/done-when/`, slices 01 to 05). Earlier model-verdict, retry, gate-rollout, and
+model-impact issues (`#66` to `#69` and `#83` to `#86`) were closed on GitHub on 5 December
+2026 on Mia's word.
 
 ### The shape diff comment on a pull request
 

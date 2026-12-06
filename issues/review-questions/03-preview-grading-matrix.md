@@ -16,7 +16,7 @@ A planner sees what question the approved sentence will supply and what observab
 ## Not in this slice
 
 - Installing a proposed control: the judge owner approves and pins controls separately.
-- Accessing private grading instructions, calling a provider or changing runtime decisions.
+- Changing private judge rules or runtime verdicts.
 
 ## Read first
 

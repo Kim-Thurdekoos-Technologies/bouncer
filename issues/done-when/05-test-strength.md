@@ -2,7 +2,7 @@
 
 ## Outcome
 
-Each named test must detect a relevant change in behavior before the judge asks the model.
+Each named test must detect a relevant change in behavior before the deterministic slice check clears.
 
 ## Done when
 
