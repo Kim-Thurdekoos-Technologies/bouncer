@@ -28,3 +28,5 @@ Mia said on 4 December 2026: "lets do [these three rows] as the first issue". Sh
   ordinary work.
 - What does the test ledger record, and who may allow a test to be removed?
 - What does the judge's own check run?
+
+Trial note for mixed-PR guard.

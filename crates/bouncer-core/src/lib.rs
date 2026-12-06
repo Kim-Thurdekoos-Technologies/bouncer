@@ -23,3 +23,5 @@ mod tests {
         assert_eq!(version().split('.').count(), 3);
     }
 }
+
+// Trial comment for mixed-PR guard.
