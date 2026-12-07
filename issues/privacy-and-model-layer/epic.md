@@ -2,19 +2,20 @@
 
 ## Outcome
 
-`bouncer-privacy` provides one native Rust fail-closed privacy gate with secure destination marks, hash-bound masks, fixed-question allowlists, non-retention stops, first-call previews, and advisory-only model calls.
+`bouncer-privacy` provides one fail-closed Rust gate for secure marks, hash-bound masks, allowlists, non-retention stops, first-call previews, advisory routing, and stateless typed classifiers.
 
 ## Decision
 
-On 5 December 2026 Mia chose native Rust privacy gating (Q1), kept I-02, I-03, and O-09, deferred I-04 until outside reviewers, and ruled that AI never blocks anywhere (Q2).
+On 5 December 2026 Mia chose native Rust privacy gating (Q1), kept I-02/I-03/O-09, deferred I-04, and ruled AI never blocks (Q2). On 6 December 2026 she adopted the System-One classifier harness.
 
 ## Done when
 
-- All outbound model text passes through one fail-closed Rust gate without leaking model credentials or accepting stand-ins outside tests.
-- Secure destination trust binds to exact provider, model, and endpoint and is writable only by the first administrator.
-- Item privacy masks support local propose, preview, hash-bound approval, leak blocking, and placeholder restoration.
-- Fixed decision questions require exact hash allowlists, and unconfirmed non-retention withholds replies and sets a persistent workspace stop.
-- First-real-call sends preview first and require literal confirmation, and missing replies route to a person wait.
+- Outbound text passes one fail-closed Rust gate without credential leaks or non-test stand-ins.
+- Secure trust binds exact provider, model, and endpoint for first-admin writes only.
+- Item masks support local propose, preview, hash-bound approval, leak blocking, and restoration.
+- Fixed questions require exact-hash allowlists; unconfirmed non-retention withholds replies and sets persistent workspace stops.
+- First-real-call sends preview and require literal confirmation; missing replies route to person waits.
+- Stateless classifier calls use typed `noul`/`choice`/`score` schemas, hash-pinned template families, fail-closed parsing, and parallel fan-out.
 
 ## Not in this epic
 
@@ -24,5 +25,6 @@ On 5 December 2026 Mia chose native Rust privacy gating (Q1), kept I-02, I-03, a
 
 ## Open questions for Mia
 
-- Should send receipts store metadata and hashes only, or an encrypted copy of masked text?
-- Which live CLI or API providers should be configured first alongside Claude Code and Codex?
+- Should send receipts store metadata and hashes, or encrypted masked text?
+- Which live CLI or API providers come first?
+- Should `noul`/`choice`/`score` target a dedicated decision-model service first or structured LLM outputs alongside Claude Code and Codex?
