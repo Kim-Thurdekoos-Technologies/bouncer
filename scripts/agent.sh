@@ -46,7 +46,11 @@ check_name() {
 }
 
 watcher_alive() {
-  [ -f "$1/.bouncer-dev/watch/lock" ] && ! flock -n "$1/.bouncer-dev/watch/lock" true
+  local lock="$1/.bouncer-dev/watch/lock" rc=0
+  [ -f "$lock" ] || return 1
+  command -v flock > /dev/null 2>&1 || return 1
+  flock -n -E 42 "$lock" true 2> /dev/null || rc=$?
+  [ "$rc" -eq 42 ]
 }
 
 cmd_new() {
