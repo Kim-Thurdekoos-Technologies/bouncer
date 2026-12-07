@@ -17,5 +17,5 @@ The status is one of:
 | [0001 The foundation](0001-foundation.md) | Proposed |
 | [0002 The judge repository](0002-judge-repository.md) | Accepted on 2026-12-03. Point 4 added to by 0003 on 2026-12-04; superseded by 0005 on 2026-12-06 |
 | [0003 The sandbox token reads runs and issues](0003-token-reads-runs.md) | Accepted on 2026-12-04; superseded by 0005 point 1 on 2026-12-06 |
-| [0004 Module boundaries, unified storage, and MVP 1 runtime](0004-module-boundaries-and-storage.md) | Proposed |
+| [0004 Module boundaries, unified storage, and MVP 1 runtime](0004-module-boundaries-and-storage.md) | Accepted on 2026-12-07 (Pacific time) |
 | [0005 Builder identity, sandbox isolation, and judge enforcement](0005-builder-identity-and-judge-enforcement.md) | Accepted on 2026-12-06 (Pacific time); amended 2026-12-06 (Decisions 1, 2a, 3) |

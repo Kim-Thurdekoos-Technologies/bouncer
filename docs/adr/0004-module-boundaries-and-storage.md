@@ -1,8 +1,8 @@
 # 0004 Module boundaries, unified storage, and MVP 1 runtime
 
-**Status:** Proposed. Written by Antigravity on 2026-12-05 from Mia's 5 December 2026
-decisions. It becomes Accepted once Mia says yes and a commit records the date (see
-[docs/adr/README.md](README.md)).
+**Status:** Accepted on 2026-12-07 (Pacific time). Written by Antigravity on 2026-12-05 from
+Mia's 5 December 2026 decisions and formally accepted by Mia on 7 December 2026 before Stage 5
+build waves begin (see [docs/adr/README.md](README.md)).
 
 ## Context
 
