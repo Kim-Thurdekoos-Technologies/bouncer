@@ -1,9 +1,10 @@
 # 0005 Builder identity, sandbox isolation, and judge enforcement
 
-**Status:** Proposed. Written by Antigravity on 2026-12-06 (UTC) from Mia's 6 December 2026
-decisions (`J1`–`J6`) in the planning session (to be appended to `HANDOFF.md` and `LOG.md` on
-Mia's Mac). It becomes Accepted once Mia says yes and a commit records the date (see
-[docs/adr/README.md](README.md)).
+**Status:** Accepted on 2026-12-06 (Pacific time; 2026-12-07 UTC). Mia instructed the session to
+accept this record as written ("Finish remaining hygiene steps and open a worktree accepting adr
+0005"). Written by Antigravity on 2026-12-06 (UTC) from Mia's 6 December 2026 decisions
+(`J1`–`J6`) in the planning session. Point 1 supersedes the shared-account sandbox token in
+[record 0002](0002-judge-repository.md) (point 4) and [record 0003](0003-token-reads-runs.md).
 
 ## Context
 
