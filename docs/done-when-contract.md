@@ -102,5 +102,6 @@ For example, the selector here is illustrative.
     isolated public logs, relevant-break detection, passing candidate, missing test, build
     failure, and fail-closed judge outages. Also verify rejecting an inaccurate same-run
     result, rejecting a planning approval for an earlier head, PR and post-merge (`push` to
-    `main`) lookup on Bouncer, stale-base blocking on Bouncer, and mixed merge-group
-    evaluation on a queue-enabled fixture running the same judge revision.
+    `main`) lookup on Bouncer, and mixed merge-group evaluation on a queue-enabled fixture
+    running the same judge revision (`stale-base blocking on Bouncer` was retired by Mia's
+    6 December 2026 Decision 2a — non-strict `bouncer-main`, see point 6).

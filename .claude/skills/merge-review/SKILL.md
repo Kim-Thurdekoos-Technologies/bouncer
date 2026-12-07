@@ -70,16 +70,12 @@ then points at the output of the run that passed, which judged these same files.
   parts you would accept apart. A large change gets a shallow review, and a shallow review
   is worse than none. The one exception is a change that is large because it moves or
   generates text without altering it. Say so if you use it.
-- **1-line `bouncer-judge` SHA pin bumps and mechanical status-only doc edits.** Multi-lens
-  blind review is not required; verify local CI and `judge / verdict` and hand the change to Mia.
 
 ### 3. Read it blind, through four lenses
 
 Check `Review scope` in `evidence.md`:
 
-- **Docs-only (`*.md` files only):** pass all four lenses from [lenses.md](lenses.md) to
-  **one** combined blind reviewer (using a fast model tier such as `flash` in Antigravity),
-  instead of four separate subagents.
+- **Docs-only (`*.md` files only) or a 1-line `bouncer-judge` SHA bump in `.github/workflows/ci.yml`:** pass all four lenses from [lenses.md](lenses.md) to **one** combined blind reviewer (using a fast model tier such as `flash` in Antigravity), instead of four separate subagents.
 - **Code, scripts, config, or workflows:** start one `merge-lens` subagent for each lens in
   [lenses.md](lenses.md) (fast tier such as `flash` in Antigravity), all in one message so
   that they run side by side.

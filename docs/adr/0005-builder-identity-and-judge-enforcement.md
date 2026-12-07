@@ -106,9 +106,10 @@ Stage 5 Rust product code begins.
   approving code-owner review on the latest push), cannot set `approved-to-build`, cannot replay a
   closed slice, cannot read `bouncer-judge`, cannot weaken lints, profiles, `CODEOWNERS`, scripts,
   tests, or `ci.yml`, and cannot reach GitHub over forwarded SSH agent keys.
-- Once Mia accepts this record, point 1 supersedes the shared-account sandbox token in
+- Point 1 supersedes the shared-account sandbox token in
   [record 0002](0002-judge-repository.md) (point 4) and [record 0003](0003-token-reads-runs.md),
-  and follow-up PRs align:
+  and follow-up PRs align (as refined by `## Amendment (2026-12-06, Decisions 1, 2a, and 3)`
+  for the follow-up split and locked-file/strict-base items below):
   - [docs/done-when-contract.md](../done-when-contract.md) (points 4, 5, 6, 13, and 14),
     [issues/README.md](../../issues/README.md), and [docs/development.md](../development.md)
     (GitHub rules, protected files, `approved-to-build`, and path classification),

@@ -110,7 +110,8 @@ Review rules, for any reviewer, human or AI:
 - No findings is not a pass. Unknown is not a pass.
 - The reviewer does not edit the change. The author does not review their own change in the same
   session: the review runs in fresh subagents that are given only the diff and the evidence.
-- 1-line `bouncer-judge` SHA bumps and trivial status-only doc flips need no multi-lens blind subagents.
+- Docs-only PRs and 1-line `bouncer-judge` SHA bumps in `.github/workflows/ci.yml` use one
+  combined blind reviewer instead of four.
 
 ## Layout
 
@@ -151,11 +152,11 @@ Bouncer exists because work should not be let through by its author; the same ho
 
 - Do not make a check pass by loosening it: no deleted or weakened test, no lint switched
   off, no step taken out of `scripts/ci.sh`, no rule relaxed in `deny.toml`.
-- **Two lanes.** The strict `Done when` slice contract (`approved-to-build`, `Closes-slice:`, and
-  `cargo-mutants`) governs product PRs (`crates/`, `Cargo.toml`, `Cargo.lock`, `*.rs`).
-  Governance/docs/tooling PRs (`docs/`, `AGENTS.md`, `.claude/`, `.agents/`, `scripts/`,
-  `.github/`, `issues/README.md`) may combine related governance changes in one PR for Mia's
-  review, never mixed with product or planning (`issues/<epic>/*.md`, `PLAN.md`) files.
+- **Two lanes.** Strict `Done when` (`approved-to-build`, `Closes-slice:`, `cargo-mutants`)
+  governs `product` PRs (`crates/`, `Cargo.toml`, `Cargo.lock`, `*.rs`). Governance/tooling PRs
+  (`docs/`, `AGENTS.md`, `.claude/`, `.agents/`, `scripts/`, `.github/`, `issues/README.md`) may
+  bundle related governance edits; `docs/` may accompany `product` or `planning`, but never mix
+  `product` or `planning` with each other or with non-`docs/` governance/tooling.
 - The judge in `bouncer-judge` fails changes to 12 locked paths (`.cargo/`, `.config/`,
   `.github/CODEOWNERS`, `_typos.toml`, `clippy.toml`, `deny.toml`, `rust-toolchain.toml`,
   `rustfmt.toml`, `scripts/ci.sh`, `scripts/issue-check.sh`, `scripts/status.sh`,
