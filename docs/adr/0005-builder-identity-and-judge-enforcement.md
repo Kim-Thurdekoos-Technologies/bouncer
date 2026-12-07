@@ -1,9 +1,9 @@
 # 0005 Builder identity, sandbox isolation, and judge enforcement
 
-**Status:** Proposed. Written by Antigravity on 2026-12-06 (UTC) from Mia's 6 December 2026
-decisions (`J1`–`J6`) in the planning session (to be appended to `HANDOFF.md` and `LOG.md` on
-Mia's Mac). It becomes Accepted once Mia says yes and a commit records the date (see
-[docs/adr/README.md](README.md)).
+**Status:** Accepted on 2026-12-06 (Pacific time), amended on 2026-12-06 (Decisions 1, 2a, and 3).
+Written by Antigravity on 2026-12-06 (UTC) from Mia's 6 December 2026 decisions (`J1`–`J6`) in
+the planning session. Point 1 supersedes the shared-account sandbox token in
+[record 0002](0002-judge-repository.md) (point 4) and [record 0003](0003-token-reads-runs.md).
 
 ## Context
 
@@ -106,9 +106,10 @@ Stage 5 Rust product code begins.
   approving code-owner review on the latest push), cannot set `approved-to-build`, cannot replay a
   closed slice, cannot read `bouncer-judge`, cannot weaken lints, profiles, `CODEOWNERS`, scripts,
   tests, or `ci.yml`, and cannot reach GitHub over forwarded SSH agent keys.
-- Once Mia accepts this record, point 1 supersedes the shared-account sandbox token in
+- Point 1 supersedes the shared-account sandbox token in
   [record 0002](0002-judge-repository.md) (point 4) and [record 0003](0003-token-reads-runs.md),
-  and follow-up PRs align:
+  and follow-up PRs align (as refined by `## Amendment (2026-12-06, Decisions 1, 2a, and 3)`
+  for the follow-up split and locked-file/strict-base items below):
   - [docs/done-when-contract.md](../done-when-contract.md) (points 4, 5, 6, 13, and 14),
     [issues/README.md](../../issues/README.md), and [docs/development.md](../development.md)
     (GitHub rules, protected files, `approved-to-build`, and path classification),
@@ -116,3 +117,23 @@ Stage 5 Rust product code begins.
   - `.github/CODEOWNERS` in its own dedicated PR, and
   - a separate planning-only PR aligning affected `issues/judge-gaps/`, `issues/done-when/`, and
     `issues/whole-engine-grade/` files with the accepted record.
+
+## Amendment (2026-12-06, Decisions 1, 2a, and 3)
+
+On 6 December 2026 Mia approved three refinements over points 1, 3, and 5 above:
+
+1. **Native GitHub approvals (Decision 1).** Retire judge-side per-PR approval commits for
+   planning PRs, closed-epic retirements, and new epics (at least one slice). Those PRs rely on
+   GitHub's native `bouncer-require-owner-review` gate. Rare product overrides without a slice are
+   authorized natively by an `@athurdekoos` `APPROVED` review on the exact head SHA containing
+   `Override-slice: <reason>` (or verified maintainer commits with `Override-slice: <reason>`).
+2. **Non-strict `bouncer-main` status checks (Decision 2a).** Set
+   `strict_required_status_checks_policy = false` on `bouncer-main` (native GitHub merge queues
+   are unavailable on private GitHub Team repos) and rely on disjoint waves plus post-merge
+   `push` to `main` checks, while keeping stale-review dismissal on `bouncer-require-owner-review`.
+3. **Two-lane workflow and unlocked test/sync scripts (Decision 3).** Apply the strict
+   `Done when` slice contract (`approved-to-build`, `Closes-slice:`, `cargo-mutants`) only to the
+   product lane (`crates/`, `Cargo.toml`, `Cargo.lock`, `*.rs`), and use a lightweight coherent
+   governance lane for docs, ADRs, hooks, workflows, and scripts (never mixed with product or
+   planning files). Unlock `scripts/tests/*`, `scripts/issue-sync.sh`, and
+   `scripts/project-board-sync.sh` in `bouncer-judge` so script fixes ship with tests in one PR.

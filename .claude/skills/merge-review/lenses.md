@@ -26,8 +26,9 @@ What can go wrong when the input is hostile, and what does the change let in?
 - New dependencies: is each one needed, kept up, and small enough to read? What does it pull
   in after it?
 - Does the change weaken a check? A lint switched off, a test deleted or loosened, a step
-  taken out of `scripts/ci.sh`, a rule relaxed in `deny.toml`, a workflow edited. Each of
-  these is a blocking finding unless the change is about that and nothing else.
+  taken out of `scripts/ci.sh`, a rule relaxed in `deny.toml`, or an unrequested workflow edit.
+  Each of these is a blocking finding unless the change is explicitly a governance PR about that
+  check or workflow update (never mixed with product code).
 
 ## Tests
 
