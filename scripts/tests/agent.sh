@@ -36,6 +36,7 @@ wt="$repo/.claude/worktrees"
 
 echo "new, when it must refuse"
 check 1 "refused before the first commit" agent new one
+check 0 "list passes before the first commit" agent list
 git add -A
 git commit -q -m "first"
 check 1 "refused outside the sandbox" env -u IS_SANDBOX scripts/agent.sh new one
@@ -53,14 +54,41 @@ cp "$tmp/gitignore.kept" .gitignore
 mkdir -p "$wt/plain"
 check 1 "refused when the folder is there and is not a worktree" agent new plain
 rmdir "$wt/plain"
-check 1 "refused when BOUNCER_AGENT_JOBS is not a number" env BOUNCER_AGENT_JOBS=abc scripts/agent.sh new one
+for bad_jobs in abc 0 -1; do
+  check 1 "refused when BOUNCER_AGENT_JOBS is $bad_jobs" env BOUNCER_AGENT_JOBS="$bad_jobs" scripts/agent.sh new one
+  check 1 "refused BOUNCER_AGENT_JOBS=$bad_jobs creates no worktree" test -e "$wt/one"
+  check 1 "refused BOUNCER_AGENT_JOBS=$bad_jobs creates no branch" git rev-parse -q --verify refs/heads/one
+done
+check 1 "refused when BOUNCER_AGENT_JOBS is invalid even with BOUNCER_AGENT_NO_START=1" \
+  env BOUNCER_AGENT_NO_START=1 BOUNCER_AGENT_JOBS=abc scripts/agent.sh new one
+check 1 "refused NO_START invalid jobs creates no worktree" test -e "$wt/one"
+check 1 "refused NO_START invalid jobs creates no branch" git rev-parse -q --verify refs/heads/one
 check 1 "nothing was started by any of these" test -e "$TMUX_FAKE/log"
 
 echo "new, making worktrees"
 before=$(scripts/tree-hash.sh)
 BOUNCER_AGENT_NO_START=1 scripts/agent.sh new one > "$tmp/one.log" 2>&1 &
+pid_one=$!
 BOUNCER_AGENT_NO_START=1 scripts/agent.sh new two > "$tmp/two.log" 2>&1 &
-wait
+pid_two=$!
+wait "$pid_one"
+rc_one=$?
+wait "$pid_two"
+rc_two=$?
+if [ "$rc_one" = 0 ]; then
+  echo "  ok    two asked for at the same moment: one exited 0"
+else
+  failed=1
+  echo "  FAIL  two asked for at the same moment: one exited $rc_one, wanted 0"
+  sed 's/^/        /' "$tmp/one.log"
+fi
+if [ "$rc_two" = 0 ]; then
+  echo "  ok    two asked for at the same moment: two exited 0"
+else
+  failed=1
+  echo "  FAIL  two asked for at the same moment: two exited $rc_two, wanted 0"
+  sed 's/^/        /' "$tmp/two.log"
+fi
 check 0 "two asked for at the same moment: one is on its branch" test "$(git -C "$wt/one" symbolic-ref --short HEAD)" = one
 check 0 "two asked for at the same moment: two is on its branch" test "$(git -C "$wt/two" symbolic-ref --short HEAD)" = two
 check 0 "the tree hash of the main checkout did not change" test "$(scripts/tree-hash.sh)" = "$before"
@@ -74,7 +102,7 @@ says "started one with 3 cores"
 check 0 "Claude is started in the worktree, with the prompt as one word" called \
   "tmux [new-session] [-d] [-s] [bouncer-one] [-n] [claude] [-c] [$wt/one] [-e] [CARGO_BUILD_JOBS=3] [-e] [NEXTEST_TEST_THREADS=3] [fake-claude] [--flag] [Do issue 12, please]"
 check 0 "the watcher is started beside it, with the same limit" called \
-  "tmux [new-window] [-d] [-t] [=bouncer-one] [-n] [watch] [-c] [$wt/one] [-e] [CARGO_BUILD_JOBS=3] [-e] [NEXTEST_TEST_THREADS=3] [scripts/watch.sh]"
+  "tmux [new-window] [-d] [-t] [=bouncer-one] [-n] [watch] [-c] [$wt/one] [-e] [CARGO_BUILD_JOBS=3] [-e] [NEXTEST_TEST_THREADS=3] [$repo/scripts/watch.sh]"
 check 0 "asking again starts nothing new" agent new one "another prompt"
 says "already running"
 says "the prompt was not given"
@@ -90,7 +118,7 @@ check 0 "Antigravity with a prompt passes -i before the prompt" \
 check 0 "path-qualified agy with flags gets -i before the prompt" grep -qxF -- \
   "tmux [new-session] [-d] [-s] [bouncer-agy-try] [-n] [claude] [-c] [$wt/agy-try] [-e] [CARGO_BUILD_JOBS=2] [-e] [NEXTEST_TEST_THREADS=2] [/usr/local/bin/agy] [--model] [auto] [-i] [Check the hooks]" "$TMUX_FAKE/log"
 check 0 "the watcher is started beside agy" called \
-  "tmux [new-window] [-d] [-t] [=bouncer-agy-try] [-n] [watch] [-c] [$wt/agy-try] [-e] [CARGO_BUILD_JOBS=2] [-e] [NEXTEST_TEST_THREADS=2] [scripts/watch.sh]"
+  "tmux [new-window] [-d] [-t] [=bouncer-agy-try] [-n] [watch] [-c] [$wt/agy-try] [-e] [CARGO_BUILD_JOBS=2] [-e] [NEXTEST_TEST_THREADS=2] [$repo/scripts/watch.sh]"
 check 0 "Antigravity bare command with a prompt passes -i before the prompt" \
   env BOUNCER_AGENT_JOBS=2 BOUNCER_AGENT_CMD=agy scripts/agent.sh new agy-prompt "Do slice 01"
 check 0 "bare agy gets -i before the prompt" grep -qxF -- \
@@ -112,7 +140,9 @@ check 1 "refused when BOUNCER_AGENT_CMD is whitespace only" \
   env BOUNCER_AGENT_CMD="   " scripts/agent.sh new agy-blank
 says "BOUNCER_AGENT_CMD is empty."
 check 1 "whitespace-only BOUNCER_AGENT_CMD starts no tmux session" called "[bouncer-agy-blank]"
-for n in agy-try agy-prompt agy-bare agy-blank; do
+check 1 "whitespace-only BOUNCER_AGENT_CMD creates no worktree" test -e "$wt/agy-blank"
+check 1 "whitespace-only BOUNCER_AGENT_CMD creates no branch" git rev-parse -q --verify refs/heads/agy-blank
+for n in agy-try agy-prompt agy-bare; do
   git worktree remove "$wt/$n"
   git branch -q -D "$n"
 done
@@ -129,6 +159,9 @@ git checkout -q -b side
 check 1 "fails when the main checkout is not on main" agent list
 git checkout -q main
 git branch -q -D side
+git checkout -q --orphan orphan-branch
+check 1 "fails when the main checkout is on an orphan branch in a non-empty repo" agent list
+git checkout -q main
 
 echo "rm"
 git remote add origin "$remote"
@@ -145,6 +178,53 @@ echo more > "$wt/one/more.txt"
 check 1 "refused when there are changes, though all is pushed" agent rm one
 says "not committed"
 rm "$wt/one/more.txt"
+
+echo "ancestry, symlinks and foreign repos"
+git init -q "$wt/foreign"
+echo keep > "$wt/foreign/sentinel.txt"
+check 1 "new refuses a foreign git repo" env BOUNCER_AGENT_NO_START=1 scripts/agent.sh new foreign
+says "not a worktree of this repository"
+check 0 "foreign repo is untouched after new" test -f "$wt/foreign/sentinel.txt"
+check 1 "new on foreign repo creates no branch" git rev-parse -q --verify refs/heads/foreign
+check 1 "rm refuses a foreign git repo" agent rm foreign
+says "not a worktree of this repository"
+check 0 "foreign repo is untouched after rm" test -f "$wt/foreign/sentinel.txt"
+mkdir -p "$wt/plain"
+check 1 "rm refuses a plain directory" agent rm plain
+says "not a worktree of this repository"
+check 0 "plain directory is untouched after rm" test -d "$wt/plain"
+rmdir "$wt/plain"
+ln -s "$wt/one" "$wt/sym-wt"
+check 1 "new refuses a symlink to a valid worktree" env BOUNCER_AGENT_NO_START=1 scripts/agent.sh new sym-wt
+says "symlink"
+check 0 "symlink to worktree is untouched after new" test -L "$wt/sym-wt"
+check 0 "target worktree is untouched after new" test -f "$wt/one/work.txt"
+check 1 "new on symlink to worktree creates no branch" git rev-parse -q --verify refs/heads/sym-wt
+check 1 "rm refuses a symlink to a valid worktree" agent rm sym-wt
+says "symlink"
+check 0 "symlink to worktree is untouched after rm" test -L "$wt/sym-wt"
+check 0 "target worktree is untouched after rm" test -f "$wt/one/work.txt"
+git init -q "$tmp/ext-foreign"
+echo ext > "$tmp/ext-foreign/sentinel.txt"
+ln -s "$tmp/ext-foreign" "$wt/sym-foreign"
+check 1 "new refuses a symlink to a foreign repo" env BOUNCER_AGENT_NO_START=1 scripts/agent.sh new sym-foreign
+says "symlink"
+check 0 "foreign symlink target is untouched after new" test -f "$tmp/ext-foreign/sentinel.txt"
+check 1 "new on symlink to foreign repo creates no branch" git rev-parse -q --verify refs/heads/sym-foreign
+check 1 "rm refuses a symlink to a foreign repo" agent rm sym-foreign
+says "symlink"
+check 0 "foreign symlink target is untouched after rm" test -f "$tmp/ext-foreign/sentinel.txt"
+ln -s "$tmp/missing" "$wt/dangling"
+check 1 "new refuses a dangling symlink" env BOUNCER_AGENT_NO_START=1 scripts/agent.sh new dangling
+says "symlink"
+check 0 "dangling symlink is untouched after new" test -L "$wt/dangling"
+check 1 "dangling symlink target was not created" test -e "$tmp/missing"
+check 1 "new on dangling symlink creates no branch" git rev-parse -q --verify refs/heads/dangling
+check 1 "rm refuses a dangling symlink" agent rm dangling
+says "symlink"
+check 0 "dangling symlink is untouched after rm" test -L "$wt/dangling"
+rm -rf "$wt/foreign" "$wt/sym-wt" "$wt/sym-foreign" "$wt/dangling"
+
 old=$(head_of "$wt/one")
 check 0 "allowed when it is clean and pushed" agent rm one
 says "kept the branch one"
@@ -154,20 +234,50 @@ check 0 "the branch that main does not hold is kept, though it has an upstream" 
 check 0 "a worktree with nothing of its own is removed" agent rm two
 says "deleted the branch two"
 check 1 "and its branch is deleted" git rev-parse -q --verify refs/heads/two
+check 0 "detached worktree is created" env BOUNCER_AGENT_NO_START=1 scripts/agent.sh new det
+git -C "$wt/det" checkout -q --detach
+git branch -q -D det
+git tag det
+check 0 "rm removes a detached worktree whose branch is gone even with a matching tag" agent rm det
+check 1 "the detached worktree is gone" test -e "$wt/det"
+git tag -d det > /dev/null
 
 echo "new, where it starts from"
 export BOUNCER_AGENT_NO_START=1
-check 0 "a name whose branch is still there gets that branch" agent new one
-says "already there"
-check 0 "at the commit it had" test "$(head_of "$wt/one")" = "$old"
+origin_before=$(git rev-parse refs/remotes/origin/main)
 git clone -q -b main "$remote" "$tmp/other"
 git -C "$tmp/other" -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m "newer"
 git -C "$tmp/other" push -q origin main
+check 0 "a name whose branch is still there gets that branch without fetching" agent new one
+says "already there"
+check 0 "at the commit it had" test "$(head_of "$wt/one")" = "$old"
+check 0 "reusing an existing branch did not fetch origin/main" \
+  test "$(git rev-parse refs/remotes/origin/main)" = "$origin_before"
+git worktree remove "$wt/one"
+git remote set-url origin "$tmp/unreachable-remote"
+check 0 "reusing an existing branch succeeds when origin is unreachable" agent new one
+says "already there"
+check 0 "reopened worktree is still at the commit it had" test "$(head_of "$wt/one")" = "$old"
+check 1 "a brand-new branch fails when origin is unreachable" agent new brand-new
+says "could not fetch main from origin"
+check 1 "failed fetch creates no worktree" test -e "$wt/brand-new"
+check 1 "failed fetch creates no branch" git rev-parse -q --verify refs/heads/brand-new
+git remote set-url origin "$remote"
 check 0 "a new agent is made after main moved on the remote" agent new three
 says "from origin/main"
 check 0 "it starts from the newest main on the remote, not the local one" \
   test "$(head_of "$wt/three")" = "$(head_of "$tmp/other")"
 check 1 "the local main is behind, so the test above means something" \
   test "$(git rev-parse main)" = "$(head_of "$tmp/other")"
+
+mv "$wt" "$tmp/wt-saved"
+mkdir -p "$tmp/wt-real"
+ln -s "$tmp/wt-real" "$wt"
+check 1 "new refuses a symlinked worktrees directory" agent new symdir
+says "symlink"
+check 1 "rm refuses a symlinked worktrees directory" agent rm one
+says "symlink"
+rm "$wt"
+mv "$tmp/wt-saved" "$wt"
 
 finish agent
