@@ -189,12 +189,12 @@ impl RuleLock {
         active: Option<&Self>,
         observed: &BTreeMap<ArtifactId, ContentHash>,
     ) -> RuleLockVerdict {
-        let Some(lock) = active else {
+        if is_unlocked(active) {
             return RuleLockVerdict::BlockedNotLocked;
-        };
-        let version = lock.version;
+        }
+        let version = active.map_or(0, Self::version);
         let (mut missing, mut altered) = (BTreeSet::new(), BTreeMap::new());
-        for (id, expected) in &lock.artifacts {
+        for (id, expected) in active.into_iter().flat_map(|lock| &lock.artifacts) {
             if let Some(actual) = observed.get(id) {
                 if actual != expected {
                     let (expected, actual) = (expected.clone(), actual.clone());
@@ -215,10 +215,11 @@ impl RuleLock {
     }
 }
 
+fn is_unlocked(active: Option<&RuleLock>) -> bool {
+    active.is_none()
+}
+
 fn non_blank(raw: impl Into<String>, err: RuleLockError) -> Result<String, RuleLockError> {
     let value = raw.into();
-    if value.trim().is_empty() {
-        return Err(err);
-    }
-    Ok(value)
+    (!value.trim().is_empty()).then_some(value).ok_or(err)
 }
