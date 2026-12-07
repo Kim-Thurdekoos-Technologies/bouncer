@@ -75,9 +75,7 @@ then points at the output of the run that passed, which judged these same files.
 
 Check `Review scope` in `evidence.md`:
 
-- **Docs-only (`*.md` files only):** pass all four lenses from [lenses.md](lenses.md) to
-  **one** combined blind reviewer (using a fast model tier such as `flash` in Antigravity),
-  instead of four separate subagents.
+- **Docs-only (`*.md` files only) or a 1-line `bouncer-judge` SHA bump in `.github/workflows/ci.yml`:** pass all four lenses from [lenses.md](lenses.md) to **one** combined blind reviewer (using a fast model tier such as `flash` in Antigravity), instead of four separate subagents.
 - **Code, scripts, config, or workflows:** start one `merge-lens` subagent for each lens in
   [lenses.md](lenses.md) (fast tier such as `flash` in Antigravity), all in one message so
   that they run side by side.
