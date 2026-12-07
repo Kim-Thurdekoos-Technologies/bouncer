@@ -5,8 +5,8 @@
 #   scripts/guard.sh push     called by the pre-push hook, with git's list of refs on stdin
 #
 # commit is refused on the branch main, and, inside the sbx sandbox, in the main checkout.
-# Agents work in worktrees under .claude/worktrees/. The first commit of the repository is
-# let through, because there is nothing to branch from before it.
+# Agents work in worktrees under .claude/worktrees/. The first commit of an empty repository
+# is let through, because there is nothing to branch from before it.
 #
 # It runs from the git hooks, so it stops only what runs them. `git commit --no-verify`, a
 # fast-forward `git merge` and `git branch -f` all move a branch without the pre-commit hook.
@@ -25,19 +25,45 @@ refuse() {
 
 case "${1:-}" in
   commit)
-    git rev-parse -q --verify HEAD > /dev/null || exit 0
-    branch=$(git symbolic-ref -q --short HEAD || true)
+    git_dir=$(git rev-parse --path-format=absolute --git-dir 2> /dev/null) \
+      || refuse "this is not a git repository."
+    common=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null) \
+      || refuse "this is not a git repository."
+    if command -v realpath > /dev/null 2>&1; then
+      git_dir=$(realpath -- "$git_dir" 2> /dev/null) \
+        || refuse "could not resolve git directory."
+      common=$(realpath -- "$common" 2> /dev/null) \
+        || refuse "could not resolve git common directory."
+    fi
+    [ -n "$git_dir" ] && [ -n "$common" ] || refuse "this is not a git repository."
+    commits=$(git rev-list --all --max-count=1 2> /dev/null) \
+      || refuse "could not inspect commits in this repository."
+    if [ -z "$commits" ] && ! git rev-parse -q --verify HEAD > /dev/null 2>&1; then
+      exit 0
+    fi
+    branch=""
+    if branch=$(git symbolic-ref -q --short HEAD 2> /dev/null); then
+      :
+    else
+      sym_rc=$?
+      [ "$sym_rc" -eq 1 ] || refuse "could not inspect HEAD."
+      branch=""
+    fi
     if [ "$branch" = main ]; then
       refuse "this is the branch main. Work on a branch of your own."
     fi
-    git_dir=$(git rev-parse --path-format=absolute --git-dir)
-    common=$(git rev-parse --path-format=absolute --git-common-dir)
-    if [ "${IS_SANDBOX:-}" = 1 ] && [ "$git_dir" = "$common" ]; then
+    if [ "${IS_SANDBOX:-}" = 1 ] && { [ "$git_dir" = "$common" ] || [ "$git_dir" -ef "$common" ]; }; then
       refuse "this is the main checkout. In the sandbox, work in a worktree under .claude/worktrees/."
     fi
     ;;
   push)
-    while read -r _local_ref _local_sha remote_ref remote_sha; do
+    while IFS= read -r line || [ -n "$line" ]; do
+      local_ref="" local_sha="" remote_ref="" remote_sha="" extra=""
+      IFS=$' \t' read -r local_ref local_sha remote_ref remote_sha extra <<< "$line" || true
+      [ -n "$local_ref" ] || continue
+      if [ -z "$local_sha" ] || [ -z "$remote_ref" ] || [ -z "$remote_sha" ] || [ -n "$extra" ]; then
+        refuse "malformed push ref line: $line"
+      fi
       if [ "$remote_ref" = refs/heads/main ] && ! [[ "$remote_sha" =~ ^0+$ ]]; then
         refuse "this push would change main on the remote. Open a pull request. A person merges it."
       fi
