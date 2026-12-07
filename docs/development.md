@@ -3,7 +3,7 @@
 This page says how the development setup works and why. The rules an agent must follow are in
 [AGENTS.md](../AGENTS.md). This page is the background to them.
 
-Last reviewed 5 December 2026 (UTC).
+Last reviewed 7 December 2026 (UTC).
 
 ## The idea
 
@@ -316,8 +316,10 @@ next reconciliation from **Actions → issues → Run workflow** on `main` with 
 The organization needs the Epic and Task issue types for creation. The sync script checks
 them even in a dry run. See the [issue guide](../issues/README.md) for file identity, status comments and recovery.
 
-The current merge check validates issue **form**. Binding a PR to frozen criteria, collecting
-isolated deterministic evidence, and checking test strength are planned in the
+The current merge check validates issue **form**. Planning-only PRs (including new epics with
+at least one slice) and closed-epic retirements use GitHub's native `bouncer-require-owner-review`
+gate (no judge-side approval commit required). Binding product PRs to frozen criteria,
+collecting isolated deterministic evidence, and checking test strength are defined in the
 [Done when contract](done-when-contract.md). AI never blocks a merge (decided by Mia on 5 December 2026).
 Today's workflow logs contain the CI checks and issue-sync results.
 
@@ -343,25 +345,40 @@ Bouncer is a private repository. Three checked-in workflows run on GitHub-hosted
 
 | Workflow | When it runs | What to inspect |
 |---|---|---|
-| [ci.yml](../.github/workflows/ci.yml) | Pull requests, pushes to `main`, merge groups | The pinned judge compares ten protected files and forces the local CI suite in `judge / checks`. The parallel `judge / workflows` job runs zizmor. Both must pass for `judge / verdict` to pass. |
+| [ci.yml](../.github/workflows/ci.yml) | Pull requests, pushes to `main`, merge groups | The pinned judge checks 12 locked paths, `Cargo.toml` lints/profiles, and the `ci.yml` template, enforces two-lane PR classification, and runs `scripts/ci.sh` in `judge / checks`. The parallel `judge / workflows` job runs zizmor. Both must pass for `judge / verdict` to pass. |
 | [advisories.yml](../.github/workflows/advisories.yml) | Daily at 06:17 UTC, manually, and on pushes to `main` changing a Cargo manifest, `Cargo.lock` or `deny.toml` | The `advisories` job runs `cargo deny check advisories`. |
 | [issues.yml](../.github/workflows/issues.yml) | Pushes to `main`, selected PR and issue events, and manual runs | The `file` job checks out full `main` history and reconciles GitHub issues. It skips fork PRs, Dependabot-triggered runs and manual runs on other refs. |
 
 CI and advisories request read-only contents. Issue sync reads contents and pull requests and
-can write issues. Its token is scoped to the workflow. The builder token's recorded permissions
-are described in [ADR 0003](adr/0003-token-reads-runs.md).
+can write issues. Its token is scoped to the workflow. Sandbox builders run as `athurdekoos-bot`
+with the narrow token described in [ADR 0005](adr/0005-builder-identity-and-judge-enforcement.md)
+(superseding [ADR 0003](adr/0003-token-reads-runs.md)).
 
 [Dependabot](../.github/dependabot.yml) checks weekly for crate and action updates with a
 seven-day cooldown. The [PR template](../.github/pull_request_template.md) asks for the tree
 hash, the CI result and the merge review verdict.
 
-The following settings were verified on GitHub on 5 December 2026 (UTC).
+The following settings reflect Mia's 6 December 2026 decisions
+([ADR 0005](adr/0005-builder-identity-and-judge-enforcement.md)).
 
-- **Branch rules.** `main` requires a PR, signed commits and `judge / verdict` from GitHub
-  Actions. The applicable rulesets have no bypass actors. They require zero approving
-  reviews and allow a branch behind `main`. CODEOWNERS names Mia for all paths.
-- **Merging.** Mia merges PRs by hand. Merge commits and squash merges are enabled.
-  Rebase merging is off, and GitHub deletes merged branches.
+- **Branch rules.** Two rulesets protect `main`: `bouncer-main` (zero bypass) requires a PR,
+  signed merge commits only, and `judge / verdict` with non-strict up-to-date status checks;
+  `bouncer-require-owner-review` requires one approving `@athurdekoos` code-owner review on
+  the latest push with stale-review dismissal (admin PR-review bypass only; `athurdekoos-bot`
+  cannot bypass either rule). `CODEOWNERS` names `@athurdekoos` for all paths.
+- **Two-lane `judge / verdict` and locked files.** Product PRs (`crates/`, `Cargo.toml`,
+  `Cargo.lock`, `*.rs`) follow the strict `Done when` slice contract (`approved-to-build` +
+  `Closes-slice:` + `cargo-mutants`), with rare product overrides authorized natively by an
+  `@athurdekoos` `APPROVED` review on the exact head SHA containing `Override-slice: <reason>`.
+  Planning-only PRs, closed-epic retirements, and coherent governance/docs/tooling PRs use CI,
+  locked-file checks, and `bouncer-require-owner-review` (no judge-side approval commits). The 12
+  locked paths are `.cargo/`, `.config/`, `.github/CODEOWNERS`, `_typos.toml`, `clippy.toml`,
+  `deny.toml`, `rust-toolchain.toml`, `rustfmt.toml`, `scripts/ci.sh`, `scripts/issue-check.sh`,
+  `scripts/status.sh`, and `scripts/tree-hash.sh`, plus `Cargo.toml` lints/profiles and the
+  `ci.yml` template (`scripts/tests/*`, `scripts/issue-sync.sh`, and
+  `scripts/project-board-sync.sh` are unlocked).
+- **Merging.** Mia merges PRs by hand using merge commits only (`squash` and `rebase` are off,
+  and GitHub deletes merged branches).
 - **Actions.** The repository requires SHA pins for actions and allows GitHub-owned actions,
   `taiki-e/install-action`, and `Swatinem/rust-cache`. The CI caller also pins the organization's
   reusable judge workflow. Changes to a protected check follow the

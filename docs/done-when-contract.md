@@ -30,25 +30,30 @@ For example, the selector here is illustrative.
 
 ## Which contract governs a change
 
-4. Bind repository and PR number to one approved slice path and the exact planning commit on
-   main. Mia or a trusted service acting on her approval records the assignment outside
-   builder write access. The approval must be distinguishable from an action using the
-   builder's credential. Capture the slice file digest, item positions, sentence digests and
-   selectors. Bouncer already uses a `Closes-slice` commit trailer for status. It can identify
-   a requested slice. Reject a request that conflicts with the protected assignment.
-5. Require the assignment for implementation PRs, including changes to scripts, docs, CI or
-   issue tooling. A planning-only PR can create or amend conforming epic and slice files
-   with a protected approval by Mia bound to its exact final head and file changes. Require
-   the same credential separation as point 4. A separate approved retirement PR may remove exactly the base files
-   of a closed epic after the judge verifies its closed status and preserves the approvals
-   and verdict history. Reject a mixed planning and implementation PR. Validate the actual
-   changed paths. Templates, scripts and arbitrary files under issues/ are implementation.
-6. Classify each constituent PR separately, including in mixed merge groups and on pushes
-   to main. A verified planning-only PR follows the planning review in point 5 and existing
-   required checks. Apply each implementation assignment to the actual combined candidate
-   tree. Require an up-to-date candidate verdict before GitHub can merge it. Missing,
-   conflicting or unresolvable assignments cannot pass. An amended assignment takes effect only on a new PR head with a fresh required
-   check. Keep the old assignment immutable for any head that already has a verdict. A new base or an edit to a PR description cannot silently change the criteria.
+4. Bind repository and PR number in the product lane (`crates/`, `Cargo.toml`, `Cargo.lock`,
+   `*.rs`) to one approved slice path (`approved-to-build` on `main`, identified by
+   `Closes-slice:`) and the exact planning commit on `main`. Capture the slice file digest, item
+   positions, sentence digests, and selectors outside builder write access (`athurdekoos-bot`
+   cannot set `approved-to-build`). Rare product overrides without a slice are authorized natively
+   via an `@athurdekoos` `APPROVED` review on the exact head SHA containing
+   `Override-slice: <reason>` (or verified maintainer commits with `Override-slice: <reason>`).
+   Reject any conflicting or unapproved product request.
+5. Require strict slice assignment and `Done when` evidence only for the product lane
+   (`crates/`, `Cargo.toml`, `Cargo.lock`, `*.rs`). Planning-only PRs (`issues/<epic>/*.md`,
+   `PLAN.md`, optionally with `docs/`), closed-epic retirements removing a closed epic's base
+   files, and coherent governance/docs/tooling PRs (`docs/`, `AGENTS.md`, `.claude/`, `.agents/`,
+   `scripts/`, `.github/`, `issues/README.md`) use CI, locked-file checks, and GitHub's native
+   `bouncer-require-owner-review` gate instead of per-PR approval commits in `bouncer-judge`.
+   Validate actual changed paths: forbid mixing `product` with `planning` or `governance`, or
+   mixing `planning` with non-`docs/` governance/tooling files.
+6. Classify each constituent PR separately on `pull_request` and on post-merge `push` to `main`.
+   Because native GitHub merge queues are unavailable on private GitHub Team repositories,
+   `bouncer-main` uses non-strict up-to-date status checks
+   (`strict_required_status_checks_policy = false`) and relies on disjoint builder waves plus
+   post-merge `push` to `main` checks (while `bouncer-require-owner-review` dismisses stale reviews on new pushes). On `push` to `main`,
+   verify each merged product change against its captured assignment or override, and keep
+   verdicts bound to the exact head SHA and candidate tree so PR description edits cannot alter
+   the criteria.
 
 ## Evidence for one item
 
@@ -97,5 +102,6 @@ For example, the selector here is illustrative.
     isolated public logs, relevant-break detection, passing candidate, missing test, build
     failure, and fail-closed judge outages. Also verify rejecting an inaccurate same-run
     result, rejecting a planning approval for an earlier head, PR and post-merge (`push` to
-    `main`) lookup on Bouncer, stale-base blocking on Bouncer, and mixed merge-group
-    evaluation on a queue-enabled fixture running the same judge revision.
+    `main`) lookup on Bouncer, and mixed merge-group evaluation on a queue-enabled fixture
+    running the same judge revision (`stale-base blocking on Bouncer` was retired by Mia's
+    6 December 2026 Decision 2a — non-strict `bouncer-main`, see point 6).

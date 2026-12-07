@@ -110,6 +110,8 @@ Review rules, for any reviewer, human or AI:
 - No findings is not a pass. Unknown is not a pass.
 - The reviewer does not edit the change. The author does not review their own change in the same
   session: the review runs in fresh subagents that are given only the diff and the evidence.
+- Docs-only PRs and 1-line `bouncer-judge` SHA bumps in `.github/workflows/ci.yml` use one
+  combined blind reviewer instead of four.
 
 ## Layout
 
@@ -146,23 +148,24 @@ Lints in the root `Cargo.toml` enforce most of these. They are listed so you kno
 
 ## The checks are not yours to weaken
 
-Bouncer exists because work should not be let through by the one who made it. The same holds
-for the work on Bouncer.
+Bouncer exists because work should not be let through by its author; the same holds for Bouncer.
 
 - Do not make a check pass by loosening it: no deleted or weakened test, no lint switched
   off, no step taken out of `scripts/ci.sh`, no rule relaxed in `deny.toml`.
-- Changes to `scripts/`, `.github/`, `.claude/`, `.agents/`, `deny.toml`, `clippy.toml`,
-  the lints in `Cargo.toml`, `rust-toolchain.toml` and this file go in a pull request of their
-  own, with no other change in it, and a person merges it.
-- The check that counts on GitHub is the judge, kept in the repository `bouncer-judge`. It
-  fails a change in which `scripts/ci.sh`, `scripts/tree-hash.sh`, `scripts/status.sh`,
-  `deny.toml`, `clippy.toml`, `rustfmt.toml`, `rust-toolchain.toml`, `_typos.toml`, or a file
-  in `.cargo/` or `.config/` is not its own copy. Do not change those files. Say what should
-  change, and a person changes the judge first.
-- If a check, a slice, or a `Done when` requirement is wrong or impossible, stop coding. Do not
-  work around it. Never weaken a check or test, and never edit epic or slice files or `PLAN.md`
-  in an implementation branch. Report the check or slice path, the raw contradicting evidence,
-  and the exact amendment needed so Mia can approve a separate tooling, judge, or planning PR.
+- **Two lanes.** Strict `Done when` (`approved-to-build`, `Closes-slice:`, `cargo-mutants`)
+  governs `product` PRs (`crates/`, `Cargo.toml`, `Cargo.lock`, `*.rs`). Governance/tooling PRs
+  (`docs/`, `AGENTS.md`, `.claude/`, `.agents/`, `scripts/`, `.github/`, `issues/README.md`) may
+  bundle related governance edits; `docs/` may accompany `product` or `planning`, but never mix
+  `product` or `planning` with each other or with non-`docs/` governance/tooling.
+- The judge in `bouncer-judge` fails changes to 12 locked paths (`.cargo/`, `.config/`,
+  `.github/CODEOWNERS`, `_typos.toml`, `clippy.toml`, `deny.toml`, `rust-toolchain.toml`,
+  `rustfmt.toml`, `scripts/ci.sh`, `scripts/issue-check.sh`, `scripts/status.sh`,
+  `scripts/tree-hash.sh`), `Cargo.toml` lints/profiles, or the `.github/workflows/ci.yml`
+  template. Change `bouncer-judge` first. `scripts/tests/*`, `scripts/issue-sync.sh`, and
+  `scripts/project-board-sync.sh` are unlocked so script fixes ship with their tests in one PR.
+- If a check, slice, or `Done when` item is wrong or impossible, stop and report the path, raw
+  evidence, and needed amendment for a separate PR. Never weaken checks or edit slice files or
+  `PLAN.md` in an implementation branch.
 
 ## Git
 
@@ -170,12 +173,11 @@ for the work on Bouncer.
   another agent's worktree. A hook refuses such an edit, and `scripts/guard.sh` refuses a
   commit in the main checkout and any push that changes `main`. The one exception is the
   running record, which the planning session keeps in the main checkout.
-- Work on a branch. Never commit to `main`, never force-push, never merge a pull request. Merging is
-  a person's decision, and Mia merges each pull request by hand. GitHub lets a change into `main`
-  only through a pull request with signed commits and a passing check `judge / verdict`, so sign
-  every commit. GitHub asks for no approval. Every session uses Mia's own GitHub credential, so
-  GitHub cannot tell her from an agent. "Never merge" is therefore an instruction and not a lock.
-  Keep it.
+- Work on a branch. Never commit to `main`, never force-push, never merge a pull request. Sandbox
+  builders run as `athurdekoos-bot` with a narrow token and sign every commit. `bouncer-main`
+  requires a PR, signed merge commits, and `judge / verdict` (non-strict up-to-date).
+  `bouncer-require-owner-review` requires Mia's (`@athurdekoos`) approving code-owner review on
+  the latest push (with stale-review dismissal). Mia merges every pull request by hand.
 - The pre-push hook refuses a push when there are changes that are not committed, or when
   the checks do not pass on what is being pushed. Do not skip it with `--no-verify`.
 - Open every pull request with `just pr`. Independent worktrees target the repository's
@@ -188,8 +190,7 @@ for the work on Bouncer.
   alone on one line in the finishing commit; the job updates the status comment for open PRs and
   closes the slice once merged to `main`. See `issues/README.md`.
 - A commit message says what changed and why, in plain sentences.
-- Decisions that are hard to undo get a short record in `docs/adr/`. A record written by an
-  agent is marked "Proposed" until Mia accepts it.
+- Hard-to-undo decisions get a short record in `docs/adr/`, marked "Proposed" until Mia accepts.
 
 ## Writing
 
