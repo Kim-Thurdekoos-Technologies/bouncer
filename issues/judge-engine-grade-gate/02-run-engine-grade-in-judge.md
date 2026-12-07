@@ -15,7 +15,7 @@
 
 ## Not in this slice
 
-- Pinning Bouncer's caller workflow or running live Bouncer trial PRs (slice 03).
+- Pinning Bouncer's caller workflow (slice 03) or recording live Bouncer trial PRs (slice 04).
 - Calling any AI model or wiring multi-builder round checks (D-02).
 - Changes in Bouncer; this slice belongs in `bouncer-judge` and Mia closes it by hand.
 

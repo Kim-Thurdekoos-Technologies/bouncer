@@ -6,13 +6,14 @@
 
 ## Decision
 
-On 6 December 2026 Mia asked to file post-Stage-5 judge gap epics after the principles review, following J6 in ADR 0005. Nothing here is approved to build until Mia answers the open questions.
+On 6 December 2026 Mia asked to file judge gap epics for work after Stage 5 starts, following J6 in ADR 0005. Nothing here is approved to build until Mia answers the open questions.
 
 ## Done when
 
 - Slice 01 hash-locks the frozen requirements register in `bouncer-judge`, rejecting altered hashes, symlinks, missing files, or unauthorized edits.
-- Slice 02 runs the isolated engine grade and fails `judge / verdict` on unclaimed, skipped, assertion-free, or regressed requirements.
-- Slice 03 pins `.github/workflows/ci.yml` to slice 02 and proves trial PRs reject tampered registers and regressions while passing clean PRs.
+- Slice 02 runs the isolated engine grade, predeclares pin controls, and fails `judge / verdict` on unclaimed, skipped, assertion-free, or regressed requirements.
+- Slice 03 pins `.github/workflows/ci.yml` in Bouncer to the tested slice 02 `bouncer-judge` revision.
+- Slice 04 records live Bouncer trial PRs rejecting tampered registers and grade regressions while passing a clean PR.
 
 ## Not in this epic
 
