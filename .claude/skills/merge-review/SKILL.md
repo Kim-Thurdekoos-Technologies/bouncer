@@ -70,6 +70,8 @@ then points at the output of the run that passed, which judged these same files.
   parts you would accept apart. A large change gets a shallow review, and a shallow review
   is worse than none. The one exception is a change that is large because it moves or
   generates text without altering it. Say so if you use it.
+- **1-line `bouncer-judge` SHA pin bumps and mechanical status-only doc edits.** Multi-lens
+  blind review is not required; verify local CI and `judge / verdict` and hand the change to Mia.
 
 ### 3. Read it blind, through four lenses
 
