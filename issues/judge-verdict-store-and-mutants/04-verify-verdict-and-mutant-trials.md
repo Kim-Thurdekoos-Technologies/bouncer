@@ -10,7 +10,7 @@ Judge verification records prove weak Rust test rejection, verdict-store replay 
   `judge_mutants::verify_live_weak_rust_pr_fails`
 - A disposable Bouncer PR replaying a slice recorded in `verdicts.json` fails `judge / verdict` even before its GitHub issue closes.
   `judge_verdicts::verify_live_replay_pr_fails`
-- A disposable Bouncer PR with a strong Rust test passes clean execution and mutation checks on live GitHub runners.
+- A disposable Bouncer PR with a strong Rust test passes clean execution and mutation checks on live GitHub runners without recording into `verdicts.json`.
   `judge_verdicts::verify_live_passing_rust_pr_passes`
 
 ## Not in this slice

@@ -2,7 +2,7 @@
 
 ## Outcome
 
-`bouncer-judge` persists verified slice verdicts, reports unviable enum mutants cleanly without leaking patches, pins Bouncer's workflow, and passes live Rust trials.
+`bouncer-judge` records verified merged-slice verdicts, reports unviable enum mutants cleanly without leaking patches, pins Bouncer's workflow, and passes live Rust trials.
 
 ## Decision
 
@@ -10,7 +10,7 @@ The 6 December 2026 `#115` pilot trial (`PR #205`) passed end-to-end, left `verd
 
 ## Done when
 
-- Slice 01 persists verified outcomes in `actions/slice-gate/policy/verdicts.json` and blocks replays from that store.
+- Slice 01 records verified merged-slice verdicts in `actions/slice-gate/policy/verdicts.json` and blocks pre-merge replays from that store.
 - Slice 02 reports zero viable custom-enum mutants fail-closed with per-selector counts and no patch leaks.
 - Slice 03 pins `.github/workflows/ci.yml` to the tested slice 02 `bouncer-judge` SHA.
 - Slice 04 records live Bouncer trials for weak Rust tests, store replay, and passing Rust code.
@@ -23,5 +23,5 @@ The 6 December 2026 `#115` pilot trial (`PR #205`) passed end-to-end, left `verd
 
 ## Open questions for Mia
 
-- Should passing slice entries append to `verdicts.json` via an automated judge workflow after merge or remain Mia-merged records in `bouncer-judge`?
+- Keep `verdicts.json` entries as Mia-merged records in `bouncer-judge` (slice 01 default), or amend slice 01 for an automated post-merge judge workflow?
 - When a changed Rust function returns a custom non-`Default` enum with zero viable mutants, should `bouncer-judge` keep failing closed until refactored or allow a Mia-bound selector exception?

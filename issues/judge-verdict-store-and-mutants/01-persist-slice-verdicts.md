@@ -2,21 +2,21 @@
 
 ## Outcome
 
-`bouncer-judge` persists verified slice outcomes in `actions/slice-gate/policy/verdicts.json` so closed-slice replay blocking works independently of GitHub issue closing by `issue-sync`.
+`bouncer-judge` records verified merged-slice verdicts in `actions/slice-gate/policy/verdicts.json` and enforces replay blocking from that store independently of GitHub issue closing by `issue-sync`.
 
 ## Done when
 
-- A passing slice verdict records approval, slice path, tested tree, selectors, judge revision, and run audit IDs in `actions/slice-gate/policy/verdicts.json`.
-  `judge_verdicts::records_complete_verdict_entry`
-- A candidate targeting a slice already recorded in `verdicts.json` fails as a closed-slice replay even while its GitHub issue remains open.
+- Recording a verified merged slice writes approval, slice path, tested tree, selectors, judge revision, and run audit IDs in `actions/slice-gate/policy/verdicts.json` without firing on pre-merge pull requests.
+  `judge_verdicts::records_merged_slice_verdict_only`
+- A pull request or merge group targeting a slice already recorded in `verdicts.json` fails as a closed-slice replay even while its GitHub issue remains open.
   `judge_verdicts::blocks_replay_from_verdict_store`
-- A malformed or incomplete entry in `verdicts.json` fails the judge check closed rather than being ignored.
+- A malformed or incomplete `verdicts.json` entry fails closed instead of being ignored.
   `judge_verdicts::rejects_incomplete_verdict_record`
 
 ## Not in this slice
 
-- Hardening `cargo-mutants` custom-enum diagnostics (slice 02) or pinning `.github/workflows/ci.yml` (slice 03).
-- Changes in Bouncer; this slice belongs in `bouncer-judge` and Mia closes it by hand.
+- Automated post-merge workflow writing unless Mia chooses it on `epic.md` (defaulting to Mia-merged records via a judge recorder helper).
+- Slice 02 enum mutants, slice 03 pinning, or Bouncer changes; this slice belongs in `bouncer-judge` and Mia closes it by hand.
 
 ## Read first
 
