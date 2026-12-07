@@ -4,6 +4,7 @@
 //! it can be tested with plain values. Anything that touches the outside world belongs in
 //! another crate.
 
+pub mod exceptions;
 pub mod failure_routing;
 pub mod human_confirmations;
 pub mod human_gates;
