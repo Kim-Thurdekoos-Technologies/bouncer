@@ -118,10 +118,53 @@ for n in agy-try agy-prompt agy-bare agy-blank; do
 done
 
 echo "list"
+wait_lock() {
+  local lock=$1 i=0 rc
+  while [ "$i" -lt 50 ]; do
+    rc=0
+    flock -n -E 42 "$lock" true 2> /dev/null || rc=$?
+    [ "$rc" -eq 42 ] && return 0
+    sleep 0.05
+    i=$((i + 1))
+  done
+  return 1
+}
 check 0 "passes when the main checkout is clean and on main" agent list
 says "(main checkout)"
 cp "$tmp/out" "$tmp/list"
 check 0 "it shows a running agent" grep -qE '^one +one +0 +NOT CHECKED +no +yes ' "$tmp/list"
+mkdir -p "$wt/one/.bouncer-dev/watch" "$tmp/noflock" "$tmp/badflock"
+: > "$wt/one/.bouncer-dev/watch/lock"
+for tool in bash sh env git dirname sed wc tr cat mktemp rm cp true tmux; do
+  tool_path=$(type -P "$tool") && ln -sf "$tool_path" "$tmp/noflock/$tool"
+done
+check 1 "noflock PATH does not have flock" env PATH="$tmp/noflock" bash -c 'command -v flock'
+check 0 "list runs with a stale lock when flock is absent" env PATH="$tmp/noflock" scripts/agent.sh list
+cp "$tmp/out" "$tmp/list-noflock"
+check 0 "stale lock without flock reports WATCHER as no" grep -qE '^one +one +0 +NOT CHECKED +no +yes ' "$tmp/list-noflock"
+check 1 "missing flock prints no command-not-found error" grep -qF "flock:" "$tmp/list-noflock"
+cat > "$tmp/badflock/flock" << 'EOF'
+#!/usr/bin/env bash
+echo "flock: simulated error" >&2
+exit 1
+EOF
+chmod +x "$tmp/badflock/flock"
+check 0 "list runs with a failing non-conflict flock" env PATH="$tmp/badflock:$PATH" scripts/agent.sh list
+cp "$tmp/out" "$tmp/list-badflock"
+check 0 "failing non-conflict flock reports WATCHER as no" grep -qE '^one +one +0 +NOT CHECKED +no +yes ' "$tmp/list-badflock"
+check 1 "failing non-conflict flock prints no flock stderr" grep -qF "simulated error" "$tmp/list-badflock"
+(exec 9> "$wt/one/.bouncer-dev/watch/lock" && flock 9 && exec sleep 60) &
+holder=$!
+check 0 "watcher lock holder acquired the lock" wait_lock "$wt/one/.bouncer-dev/watch/lock"
+check 0 "list runs with a live watcher lock" agent list
+cp "$tmp/out" "$tmp/list-live"
+check 0 "live lock holder reports WATCHER as yes" grep -qE '^one +one +0 +NOT CHECKED +yes +yes ' "$tmp/list-live"
+kill "$holder" 2> /dev/null
+wait "$holder" 2> /dev/null
+check 0 "list runs after the watcher lock holder stops" agent list
+cp "$tmp/out" "$tmp/list-stopped"
+check 0 "stopped lock holder reports WATCHER as no" grep -qE '^one +one +0 +NOT CHECKED +no +yes ' "$tmp/list-stopped"
+rm -rf "$wt/one/.bouncer-dev"
 echo stray > stray.txt
 check 1 "fails when the main checkout has changes" agent list
 rm stray.txt
