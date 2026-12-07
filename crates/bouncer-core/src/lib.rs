@@ -4,6 +4,7 @@
 //! it can be tested with plain values. Anything that touches the outside world belongs in
 //! another crate.
 
+pub mod failure_routing;
 pub mod required_measurements;
 
 /// The version of the engine, as written in the workspace manifest.
