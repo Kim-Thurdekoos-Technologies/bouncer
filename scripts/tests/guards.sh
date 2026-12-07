@@ -144,18 +144,82 @@ mkdir -p "$repo/.bouncer-dev/nest"
 git init -q "$repo/.bouncer-dev/nest"
 check 2 "a repository nested in the main checkout does not count as a worktree" \
   edit "$repo/a.txt" "$repo/.bouncer-dev/nest" "$repo"
+mkdir -p "$repo/nest"
+git init -q "$repo/nest"
+check 2 "editing inside a nested repository does not count as a worktree" \
+  edit "$repo/nest/a.txt" "$repo/nest" "$repo"
+rm -rf "$repo/nest"
 
 echo "worktree-guard.sh, input it cannot judge"
 check 2 "input that names no file is refused" sh -c "echo '{}' | '$guard'"
 check 2 "input that is not JSON is refused" sh -c "echo 'not json' | '$guard'"
-check 2 "a notebook is judged like a file" sh -c \
-  "jq -n --arg f '$repo/n.ipynb' --arg c '$one' '{cwd: \$c, tool_input: {notebook_path: \$f}}' | CLAUDE_PROJECT_DIR='$one' '$guard'"
-mkdir "$tmp/bin"
-printf '#!/bin/sh\necho "realpath: illegal option" >&2\nexit 1\n' > "$tmp/bin/realpath"
-chmod +x "$tmp/bin/realpath"
-check 2 "refused when realpath fails" env PATH="$tmp/bin:$PATH" bash -c "$(declare -f edit); guard='$guard'; edit '$one/a.txt' '$one'"
+notebook() {
+  jq -n --arg f "$1" --arg c "$2" '{cwd: $c, tool_input: {notebook_path: $f}}' \
+    | CLAUDE_PROJECT_DIR=${3:-$2} "$guard"
+}
+check 0 "a notebook in its own worktree is allowed" notebook "$one/n.ipynb" "$one"
+check 2 "a notebook in the main checkout is refused" notebook "$repo/n.ipynb" "$one"
+says "outside this session's worktree"
+real_realpath=$(command -v realpath)
+mkdir -p "$tmp/bsd-bin" "$tmp/fail-bin" "$tmp/nongit"
+cat > "$tmp/bsd-bin/realpath" << EOF
+#!/bin/sh
+for a in "\$@"; do
+  case "\$a" in
+    --) break ;;
+    -m|--canonicalize-missing) echo "realpath: illegal option -- m" >&2; exit 1 ;;
+  esac
+done
+exec "$real_realpath" "\$@"
+EOF
+cat > "$tmp/fail-bin/realpath" << EOF
+#!/bin/sh
+for a in "\$@"; do
+  case "\$a" in */fail-target) exit 1 ;; esac
+done
+exec "$real_realpath" "\$@"
+EOF
+chmod +x "$tmp/bsd-bin/realpath" "$tmp/fail-bin/realpath"
+orig_path=$PATH
+PATH="$tmp/bsd-bin:$orig_path"
+touch "$one/existing.txt"
+check 0 "BSD realpath allows existing file in worktree" edit "$one/existing.txt" "$one"
+check 0 "BSD realpath allows nonexistent file in worktree" edit "$one/new/missing.txt" "$one"
+check 2 "BSD realpath refuses .. climb-out" edit "$one/../two/a.txt" "$one"
+check 2 "BSD realpath refuses missing-tail .. climb-out" edit "$one/missing-dir/../../two/a.txt" "$one"
+ln -s "$repo/scripts" "$one/bsd-link"
+check 2 "BSD realpath refuses symlink into main checkout" edit "$one/bsd-link/ci.sh" "$one"
+check 2 "BSD realpath refuses <missing>/../<symlink> into main checkout" edit "$one/missing-dir/../bsd-link/ci.sh" "$one"
+rm "$one/bsd-link"
+ln -s "$repo/missing-dir/x" "$one/dangling"
+check 2 "BSD realpath refuses dangling symlink into main checkout" edit "$one/dangling" "$one"
+check 2 "BSD realpath refuses <missing>/../<dangling> into main checkout" edit "$one/missing-dir/../dangling" "$one"
+rm "$one/dangling" "$one/existing.txt"
+ln -s "../../../missing-dir/x" "$one/rel-dangling"
+check 2 "BSD realpath refuses relative dangling symlink into main checkout" edit "$one/rel-dangling" "$one"
+rm "$one/rel-dangling"
+ln -s "$repo/missing-dir" "$one/mid-dangling"
+check 2 "BSD realpath refuses intermediate dangling symlink into main checkout" edit "$one/mid-dangling/sub/file.txt" "$one"
+rm "$one/mid-dangling"
+ln -s "$one/loop-b" "$one/loop-a"
+ln -s "$one/loop-a" "$one/loop-b"
+check 2 "BSD realpath refuses symlink cycle" edit "$one/loop-a" "$one"
+says "could not be resolved"
+rm "$one/loop-a" "$one/loop-b"
+PATH=$orig_path
+touch "$one/fail-target"
+PATH="$tmp/fail-bin:$orig_path"
+check 2 "refused when realpath fails on target path" edit "$one/fail-target" "$one"
+says "could not be resolved"
+PATH=$orig_path
+rm "$one/fail-target"
 check 2 "refused when the session's folder is gone and its current folder is the main checkout" \
   edit "$repo/a.txt" "$repo" "$tmp/gone"
+check 2 "refused when session folder is gone and cwd is another worktree" \
+  edit "$two/a.txt" "$two" "$tmp/gone"
+says "does not exist"
+check 2 "refused when session folder is non-git and cwd is another worktree" \
+  edit "$two/a.txt" "$two" "$tmp/nongit"
 
 echo "stop-gate.sh"
 # A watcher is "running" in worktree one, and its checks have failed on the files there.
@@ -289,7 +353,63 @@ for bad in "not json" '{"cwd":"/tmp","workspacePaths":["/tmp"],"toolCall":{"name
   agy_decision deny "malformed worktree-guard input is refused" "$agy_wt" "$bad"
 done
 agy_decision deny "refuses when workspace is gone and cwd is main checkout" "$agy_wt" "$(agy_edit_payload edit_file "$repo/a.txt" "$repo" "$tmp/gone")"
+agy_decision deny "refuses when workspace is gone and cwd is another worktree" "$agy_wt" "$(agy_edit_payload edit_file "$two/a.txt" "$two" "$tmp/gone")"
 agy_nojq deny "worktree-guard refuses with valid JSON when jq is missing" "$agy_wt" '.decision == $w and (.reason | contains("jq"))'
+PATH="$tmp/bsd-bin:$orig_path"
+agy_decision allow "Antigravity BSD realpath allows nonexistent file" "$agy_wt" "$(agy_edit_payload edit_file "$one/new/missing.txt" "$one")"
+agy_decision deny "Antigravity BSD realpath refuses missing-tail .. climb-out" "$agy_wt" "$(agy_edit_payload edit_file "$one/missing-dir/../../two/a.txt" "$one")"
+ln -s "$repo/scripts" "$one/bsd-link"
+agy_decision deny "Antigravity BSD realpath refuses <missing>/../<symlink>" "$agy_wt" "$(agy_edit_payload edit_file "$one/missing-dir/../bsd-link/ci.sh" "$one")"
+rm "$one/bsd-link"
+ln -s "$repo/missing-dir/x" "$one/dangling"
+agy_decision deny "Antigravity BSD realpath refuses dangling symlink into main checkout" "$agy_wt" "$(agy_edit_payload edit_file "$one/dangling" "$one")"
+agy_decision deny "Antigravity BSD realpath refuses <missing>/../<dangling>" "$agy_wt" "$(agy_edit_payload edit_file "$one/missing-dir/../dangling" "$one")"
+rm "$one/dangling"
+ln -s "../../../missing-dir/x" "$one/rel-dangling"
+agy_decision deny "Antigravity BSD realpath refuses relative dangling symlink" "$agy_wt" "$(agy_edit_payload edit_file "$one/rel-dangling" "$one")"
+rm "$one/rel-dangling"
+ln -s "$repo/missing-dir" "$one/mid-dangling"
+agy_decision deny "Antigravity BSD realpath refuses intermediate dangling symlink" "$agy_wt" "$(agy_edit_payload edit_file "$one/mid-dangling/sub/file.txt" "$one")"
+rm "$one/mid-dangling"
+ln -s "$one/loop-b" "$one/loop-a"
+ln -s "$one/loop-a" "$one/loop-b"
+agy_decision deny "Antigravity BSD realpath refuses symlink cycle" "$agy_wt" "$(agy_edit_payload edit_file "$one/loop-a" "$one")"
+rm "$one/loop-a" "$one/loop-b"
+PATH=$orig_path
+
+git -C "$repo" checkout -q --orphan orphan-branch
+check 2 "main checkout refused when repo HEAD is orphan unborn branch" edit "$repo/a.txt" "$repo"
+check 2 "worktree edit from main checkout refused on orphan unborn branch" edit "$one/a.txt" "$repo"
+agy_decision deny "Antigravity refuses main checkout on orphan unborn branch" "$agy_wt" "$(agy_edit_payload edit_file "$repo/a.txt" "$repo")" "$repo/.agents"
+git -C "$repo" checkout -q main
+
+ext_one="$tmp/ext-one"
+ext_two="$tmp/ext-two"
+git -C "$repo" worktree add -q -b ext-one "$ext_one"
+git -C "$repo" worktree add -q -b ext-two "$ext_two"
+agy_decision allow "Antigravity allows edit inside external worktree" "$agy_wt" "$(agy_edit_payload edit_file "$ext_one/a.txt" "$ext_one")"
+repo_upper="$(dirname "$repo")/$(basename "$repo" | LC_ALL=C tr '[:lower:]' '[:upper:]')"
+run_case_tests() {
+  local label=$1
+  check 2 "$label: Claude refuses case-variant main checkout" edit "$repo_upper/a.txt" "$one"
+  check 2 "$label: Claude refuses case-variant other worktree" edit "$repo/.CLAUDE/WORKTREES/TWO/a.txt" "$one"
+  check 2 "$label: Claude refuses case-variant own .git" edit "$one/.GIT" "$one"
+  check 2 "$label: Claude refuses case-variant own .git/config" edit "$one/.GIT/config" "$one"
+  agy_decision deny "$label: Antigravity refuses case-variant main checkout" "$agy_wt" "$(agy_edit_payload edit_file "$repo_upper/a.txt" "$one")"
+  agy_decision deny "$label: Antigravity refuses case-variant other worktree" "$agy_wt" "$(agy_edit_payload edit_file "$repo/.CLAUDE/WORKTREES/TWO/a.txt" "$one")"
+  agy_decision deny "$label: Antigravity refuses case-variant own .git/config" "$agy_wt" "$(agy_edit_payload edit_file "$one/.GIT/config" "$one")"
+  agy_decision deny "$label: Antigravity refuses case-variant external worktree" "$agy_wt" "$(agy_edit_payload edit_file "$ext_two/A.TXT" "$ext_one")"
+  agy_decision deny "$label: Antigravity refuses case-variant external .git/config" "$agy_wt" "$(agy_edit_payload edit_file "$ext_one/.GIT/config" "$ext_one")"
+}
+git -C "$repo" config core.ignorecase true
+run_case_tests "core.ignorecase=true"
+if [ "$repo/.git" -ef "$repo/.GIT" ]; then
+  git -C "$repo" config core.ignorecase false
+  run_case_tests "APFS ignorecase=false"
+fi
+git -C "$repo" config --unset core.ignorecase
+git -C "$repo" worktree remove -f "$ext_one"
+git -C "$repo" worktree remove -f "$ext_two"
 
 echo "Antigravity stop-gate.sh"
 agy_stop="./hooks/stop-gate.sh"

@@ -196,7 +196,7 @@ Three guards keep work in the worktrees:
 
 | Guard | What it refuses | What it cannot stop |
 |---|---|---|
-| `.claude/hooks/worktree-guard.sh` (and `.agents/hooks/worktree-guard.sh` for Antigravity) | An edit by Claude's Edit, Write or NotebookEdit tool, or Antigravity's `edit_file` or `write_file` tool, outside the session's own worktree. | A file written by a shell command. A path spelled in another case, where the file system ignores case. |
+| `.claude/hooks/worktree-guard.sh` (and `.agents/hooks/worktree-guard.sh` for Antigravity) | An edit by Claude's Edit, Write or NotebookEdit tool, or Antigravity's `edit_file` or `write_file` tool, outside the session's own worktree. | A file written by a shell command. |
 | `scripts/guard.sh commit` (pre-commit) | A commit on `main`, and in the sandbox any commit in the main checkout. | `git commit --no-verify`, a fast-forward `git merge`, `git branch -f`. |
 | `scripts/guard.sh push` (pre-push) | A push that changes `main` on the remote. | `git push --no-verify`. |
 
