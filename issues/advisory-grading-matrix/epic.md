@@ -23,6 +23,6 @@ On 6 December 2026 Mia chose Option B to apply the seven System-One classifier h
 
 ## Open questions for Mia
 
-- Reuse `bouncer-privacy`'s Rust classifier harness in Stage 6, or start earlier as a standalone dev tool?
+- Wait for Stage 6's planned `bouncer-privacy` classifier harness, or start earlier as a standalone dev tool?
 - Post reports in a read-only, non-required PR workflow, stay local with `D-01`, or both?
 - Which provider or decision-model service should back this lane first?

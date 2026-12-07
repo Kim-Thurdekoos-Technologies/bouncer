@@ -6,7 +6,7 @@ Sanitized, XML-fenced per-row packets distill verified deterministic evidence, o
 
 ## Done when
 
-- Pruning strips CI logs, `Cargo.lock`, unrelated crates, stale commits, and PR prose while pairing readable row and test names with verbatim criteria, tested-tree test source, pass rules, observed results, and mutation/control diffs.
+- Pruning strips CI logs, `Cargo.lock`, unrelated crates, stale commits, and PR chatter, pairing readable names with verbatim criteria, test source, pass rules, observed results, and public mutant diffs or proposed broken cases while excluding private `bouncer-judge` negative controls.
   `advisory_matrix::prunes_and_formats_row_packet`
 - Packets fence trusted `<matrix_row>`, `<verified_evidence>`, and `<=500`-word `<grading_rules>` apart from `<untrusted_pr_body>`, omitting illegal outcomes like `established` when a frozen test did not run.
   `advisory_matrix::fences_packet_and_omits_illegal_outcomes`
@@ -15,9 +15,9 @@ Sanitized, XML-fenced per-row packets distill verified deterministic evidence, o
 
 ## Not in this slice
 
-- Issuing live or stub model classification calls.
-- Mutant triage, priority scores, or advisory reports.
-- Changing deterministic `done-when` or `D-01` collection.
+- Issuing model calls or mutant triage.
+- Priority scores or advisory reports.
+- Changing `done-when` or `D-01` collection.
 
 ## Read first
 
