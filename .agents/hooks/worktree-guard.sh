@@ -16,10 +16,25 @@ common_of() {
   c=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2> /dev/null) || return 1
   realpath -- "$c" 2> /dev/null
 }
+toplevel_of() {
+  local top
+  [ "$(common_of "$1" || true)" = "$repo_common" ] || return 1
+  top=$(git -C "$1" rev-parse --show-toplevel 2> /dev/null) || return 1
+  realpath -- "$top" 2> /dev/null
+}
+target_checkout_of() {
+  local probe=$1 parent
+  while [ ! -d "$probe" ]; do
+    parent=$(dirname -- "$probe")
+    [ "$parent" != "$probe" ] || return 1
+    probe=$parent
+  done
+  toplevel_of "$probe"
+}
 
 printf '%s' "$input" | jq -e 'type == "object"' > /dev/null 2>&1 \
   || deny "worktree-guard: the hook input is not JSON."
-printf '%s' "$input" | jq -e '.toolCall.args.Path | type == "string" and length > 0' > /dev/null 2>&1 \
+raw_path=$(printf '%s' "$input" | jq -er '.toolCall.args.Path | if type == "string" and length > 0 then . else error("bad") end' 2> /dev/null) \
   || deny "worktree-guard: the hook input names no file."
 printf '%s' "$input" | jq -e '.toolCall.args.Path | test("^[A-Za-z][A-Za-z0-9+.-]*:") | not' > /dev/null 2>&1 \
   || deny "worktree-guard: URI paths are not allowed; use a plain file path."
@@ -38,18 +53,20 @@ delegate="$repo_root/.claude/hooks/worktree-guard.sh"
 [ -x "$delegate" ] || deny "worktree-guard: $delegate is missing or not executable."
 repo_common=$(common_of "$repo_root") \
   || deny "worktree-guard: could not locate the repository git common directory."
+repo_main=$(dirname "$repo_common")
 # Leave .agents/ so the delegate's $PWD fallback cannot adopt this hook's worktree.
 cd / || deny "worktree-guard: could not leave .agents directory."
 
 has_ws=0
 bouncer_ws=""
+bouncer_main_seen=0
 while IFS= read -r -d '' ws; do
   has_ws=1
   case "$ws" in /*) ;; *) deny "worktree-guard: workspacePaths entries must be absolute paths." ;; esac
-  if [ "$(common_of "$ws" || true)" = "$repo_common" ]; then
-    top=$(git -C "$ws" rev-parse --show-toplevel 2> /dev/null) || continue
-    top=$(realpath -- "$top" 2> /dev/null) || continue
-    if [ -z "$bouncer_ws" ]; then
+  if top=$(toplevel_of "$ws"); then
+    if [ "$top" = "$repo_main" ]; then
+      bouncer_main_seen=1
+    elif [ -z "$bouncer_ws" ]; then
       bouncer_ws=$top
     elif [ "$bouncer_ws" != "$top" ]; then
       deny "worktree-guard: workspacePaths mixes two checkouts of this repository ($bouncer_ws and $top)."
@@ -59,9 +76,56 @@ done < <(printf '%s' "$input" | jq -j '(.workspacePaths // [])[] | . + "\u0000"'
 
 [ "$has_ws" = 1 ] || [ -n "$cwd" ] \
   || deny "worktree-guard: the hook input names no workspace or cwd."
-# Default to Bouncer's main checkout when no Bouncer workspace is listed; the delegate then
+
+# Antigravity Workspace:"share" subagents receive both their linked worktree and the parent's
+# main checkout in workspacePaths. Allow that combination only when cwd is inside the single
+# linked worktree; still refuse mixed linked worktrees or main-checkout cwd.
+if [ -n "$bouncer_ws" ] && [ "$bouncer_main_seen" = 1 ]; then
+  cwd_top=""
+  [ -n "$cwd" ] && cwd_top=$(toplevel_of "$cwd" || true)
+  if [ "$cwd_top" != "$bouncer_ws" ]; then
+    deny "worktree-guard: workspacePaths mixes two checkouts of this repository ($repo_main and $bouncer_ws) while cwd is outside $bouncer_ws."
+  fi
+fi
+
+# Default to Bouncer's main checkout when no linked worktree is listed; the delegate then
 # allows a Bouncer worktree only if cwd is inside it and still refuses main-checkout edits.
-project_dir=${bouncer_ws:-$(dirname "$repo_common")}
+project_dir=${bouncer_ws:-$repo_main}
+
+# Guard external linked worktrees outside $repo_main (for example Antigravity subagent
+# worktrees under ~/.gemini/antigravity-cli/worktrees/) because the delegate only inspects
+# paths under $repo_main.
+if git -C "$repo_main" rev-parse -q --verify HEAD > /dev/null; then
+  abs_input=$raw_path
+  [ "$is_abs" = true ] || abs_input="$cwd/$raw_path"
+  resolved_path=$(realpath -m -- "$abs_input" 2> /dev/null) \
+    || deny "worktree-guard: the path of the file could not be resolved (realpath -m failed)."
+  case "$resolved_path" in
+    "$repo_main" | "$repo_main"/*) ;;
+    *)
+      if target_checkout_of "$resolved_path" > /dev/null; then
+        own=$project_dir
+        if [ "$own" = "$repo_main" ] && [ -n "$cwd" ]; then
+          own=$(toplevel_of "$cwd" || printf '%s' "$repo_main")
+        fi
+        if [ "$own" != "$repo_main" ]; then
+          case "$resolved_path" in
+            "$own"/.git | "$own"/.git/*)
+              deny "worktree-guard: $resolved_path ties this worktree to the repository. It is not edited."
+              ;;
+            "$own"/*) ;;
+            *)
+              deny "worktree-guard: $resolved_path is outside this session's worktree, $own. Edit only files in that worktree."
+              ;;
+          esac
+        else
+          deny "worktree-guard: $resolved_path is in another session's worktree, and this session has none of its own."
+        fi
+      fi
+      ;;
+  esac
+fi
+
 payload=$(printf '%s' "$input" | jq -ce '{tool_name: "Edit", cwd: (if has("cwd") and .cwd != null then .cwd else "" end), tool_input: {file_path: .toolCall.args.Path}}' 2> /dev/null) \
   || deny "worktree-guard: could not build delegate input."
 
