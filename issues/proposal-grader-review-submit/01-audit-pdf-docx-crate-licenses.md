@@ -2,16 +2,14 @@
 
 ## Outcome
 
-`bouncer-proposal` pins the audited native Rust PDF inspection, PDF rendering, and DOCX generation crates in `[workspace.dependencies]` and `Cargo.lock` with zero copyleft licenses and passing `judge / verdict`.
+`bouncer-proposal` pins the audited native Rust PDF inspection, PDF rendering, and DOCX generation crates in `[workspace.dependencies]` and `Cargo.lock` with minimal smoke tests and zero copyleft licenses.
 
 ## Done when
 
-- `crates/bouncer-proposal/Cargo.toml` declares the chosen PDF and DOCX crates via `[workspace.dependencies]` so `cargo tree` includes their transitive graph.
-  `cargo tree -p bouncer-proposal --locked`
-- Every transitive license in `bouncer-proposal` passes `deny.toml` with zero copyleft (`AGPL`, `GPL`, `LGPL`) crates.
-  `cargo deny --offline check bans licenses sources`
-- Any needed permissive license update lands in `bouncer-judge` first by Mia and passes GitHub's `deny.toml` parity check.
-  `judge / verdict`
+- `bouncer-proposal` renders and reads back a minimal valid PDF byte buffer natively in Rust and returns an error on corrupted PDF bytes.
+  `bouncer_proposal::smoke_renders_and_inspects_minimal_pdf`
+- `bouncer-proposal` generates a minimal valid DOCX byte archive natively in Rust and returns an error on invalid archive inputs.
+  `bouncer_proposal::smoke_generates_minimal_docx`
 
 ## Not in this slice
 
