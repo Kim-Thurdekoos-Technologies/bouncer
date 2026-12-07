@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/worktree-guard.sh",
+            "command": "c=$(git -C \"${CLAUDE_PROJECT_DIR:-.}\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -n \"$c\" ] || { echo \"worktree-guard: could not resolve repository common git dir.\" >&2; exit 2; }; h=\"$(dirname -- \"$c\")/.claude/hooks/worktree-guard.sh\"; [ -f \"$h\" ] && [ -x \"$h\" ] || { echo \"worktree-guard: missing or non-executable hook: $h\" >&2; exit 2; }; exec \"$h\"",
             "timeout": 10
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/issue-guard.sh",
+            "command": "c=$(git -C \"${CLAUDE_PROJECT_DIR:-.}\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -n \"$c\" ] || { echo \"issue-guard: could not resolve repository common git dir.\" >&2; exit 2; }; h=\"$(dirname -- \"$c\")/.claude/hooks/issue-guard.sh\"; [ -f \"$h\" ] && [ -x \"$h\" ] || { echo \"issue-guard: missing or non-executable hook: $h\" >&2; exit 2; }; exec \"$h\"",
             "timeout": 10
           }
         ]
@@ -26,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/review-guard.py --claude",
+            "command": "c=$(git -C \"${CLAUDE_PROJECT_DIR:-.}\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -n \"$c\" ] || { echo \"review-guard: could not resolve repository common git dir.\" >&2; exit 2; }; h=\"$(dirname -- \"$c\")/.claude/hooks/review-guard.py\"; [ -f \"$h\" ] && [ -x \"$h\" ] || { echo \"review-guard: missing or non-executable hook: $h\" >&2; exit 2; }; exec \"$h\" --claude",
             "timeout": 10
           }
         ]
@@ -37,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-gate.sh",
+            "command": "c=$(git -C \"${CLAUDE_PROJECT_DIR:-.}\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -n \"$c\" ] || exit 0; h=\"$(dirname -- \"$c\")/.claude/hooks/stop-gate.sh\"; [ -f \"$h\" ] && [ -x \"$h\" ] || exit 0; exec \"$h\"",
             "timeout": 120
           }
         ]

@@ -53,6 +53,33 @@ watcher_alive() {
   [ "$rc" -eq 42 ]
 }
 
+verify_worktree() {
+  local p=$1 real_p real_common wt_top wt_common wt_git
+  [ ! -L "$wt_dir" ] || die "$wt_dir is a symlink."
+  [ ! -L "$p" ] || die "$p is a symlink, not a worktree of this repository."
+  [ -d "$p" ] || die "$p exists and is not a worktree of this repository."
+  real_p=$(realpath -- "$p" 2> /dev/null) \
+    || die "$p exists and is not a worktree of this repository."
+  real_common=$(realpath -- "$common" 2> /dev/null) \
+    || die "could not resolve $common."
+  wt_top=$(git -C "$p" rev-parse --show-toplevel 2> /dev/null) \
+    || die "$p exists and is not a worktree of this repository."
+  wt_top=$(realpath -- "$wt_top" 2> /dev/null) \
+    || die "$p exists and is not a worktree of this repository."
+  wt_common=$(git -C "$p" rev-parse --path-format=absolute --git-common-dir 2> /dev/null) \
+    || die "$p exists and is not a worktree of this repository."
+  wt_common=$(realpath -- "$wt_common" 2> /dev/null) \
+    || die "$p exists and is not a worktree of this repository."
+  wt_git=$(git -C "$p" rev-parse --path-format=absolute --git-dir 2> /dev/null) \
+    || die "$p exists and is not a worktree of this repository."
+  wt_git=$(realpath -- "$wt_git" 2> /dev/null) \
+    || die "$p exists and is not a worktree of this repository."
+  [ "$wt_top" = "$real_p" ] \
+    && [ "$wt_common" = "$real_common" ] \
+    && [ "$wt_git" != "$real_common" ] \
+    || die "$p exists and is not a worktree of this repository."
+}
+
 cmd_new() {
   local name=${1:-}
   check_name "$name"
@@ -62,47 +89,63 @@ cmd_new() {
     || die "this is not the sbx sandbox (IS_SANDBOX is not 1). Agents are started inside it."
   git rev-parse -q --verify HEAD > /dev/null \
     || die "there is no commit yet. A worktree needs one to start from."
+
+  local jobs=${BOUNCER_AGENT_JOBS:-}
+  local -a cmd=()
+  if [ -n "$jobs" ]; then
+    [[ "$jobs" =~ ^[1-9][0-9]*$ ]] \
+      || die "BOUNCER_AGENT_JOBS is '$jobs'. It must be a whole number, 1 or more."
+  fi
+  if [ "${BOUNCER_AGENT_NO_START:-0}" != 1 ]; then
+    if [ -z "$jobs" ]; then
+      local cpus
+      cpus=$(nproc) || die "could not determine core count."
+      [[ "$cpus" =~ ^[1-9][0-9]*$ ]] || die "nproc returned '$cpus'."
+      jobs=$((cpus / 4))
+      [ "$jobs" -ge 1 ] || jobs=1
+    fi
+    [[ "$jobs" =~ ^[1-9][0-9]*$ ]] \
+      || die "BOUNCER_AGENT_JOBS is '$jobs'. It must be a whole number, 1 or more."
+    read -r -a cmd <<< "${BOUNCER_AGENT_CMD:-claude}"
+    [ ${#cmd[@]} -gt 0 ] || die "BOUNCER_AGENT_CMD is empty."
+  fi
+
+  local path="$wt_dir/$name"
+  [ ! -L "$wt_dir" ] || die "$wt_dir is a symlink."
+  [ ! -L "$path" ] || die "$path is a symlink, not a worktree of this repository."
   git check-ignore -q .claude/worktrees/x \
     || die ".claude/worktrees/ is not in .gitignore. Worktrees there would change the tree hash."
 
-  local path="$wt_dir/$name"
   exec 8> "$common/bouncer-agent.lock"
   flock -w 120 8 || die "another worktree is being made, and it did not finish in 120 s."
+  [ ! -L "$wt_dir" ] || die "$wt_dir is a symlink."
+  [ ! -L "$path" ] || die "$path is a symlink, not a worktree of this repository."
   if [ ! -e "$path" ]; then
-    local base=main
-    if git remote get-url origin > /dev/null 2>&1; then
-      git fetch --quiet origin main || die "could not fetch main from origin."
-      base=origin/main
-    fi
     if git rev-parse -q --verify "refs/heads/$name" > /dev/null; then
       git worktree add --quiet "$path" "$name"
       echo "agent: made $path on the branch $name, which was already there"
     else
+      local base=main
+      if git remote get-url origin > /dev/null 2>&1; then
+        git fetch --quiet origin main || die "could not fetch main from origin."
+        base=origin/main
+      fi
       git worktree add --quiet --no-track -b "$name" "$path" "$base"
       echo "agent: made $path on the new branch $name, from $base"
     fi
   fi
   flock -u 8
-  [ "$(git -C "$path" rev-parse --show-toplevel 2> /dev/null)" = "$path" ] \
-    || die "$path exists and is not a worktree of this repository."
+  exec 8>&-
+  verify_worktree "$path"
 
   if [ "${BOUNCER_AGENT_NO_START:-0}" = 1 ]; then
     return 0
   fi
-  local jobs=${BOUNCER_AGENT_JOBS:-}
-  if [ -z "$jobs" ]; then
-    jobs=$(($(nproc) / 4))
-    [ "$jobs" -ge 1 ] || jobs=1
-  fi
-  [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || die "BOUNCER_AGENT_JOBS is '$jobs'. It must be a whole number, 1 or more."
   local session="bouncer-$name"
   if tmux has-session -t "=$session" 2> /dev/null; then
     echo "agent: $name is already running."
     [ -z "$prompt" ] || echo "agent: the prompt was not given to it. Attach and type it there." >&2
   else
-    local -a cmd
-    read -r -a cmd <<< "${BOUNCER_AGENT_CMD:-claude}"
-    [ ${#cmd[@]} -gt 0 ] || die "BOUNCER_AGENT_CMD is empty."
     if [ -n "$prompt" ]; then
       if [ "$(basename -- "${cmd[0]}")" = agy ]; then
         case "${cmd[${#cmd[@]}-1]}" in
@@ -115,14 +158,14 @@ cmd_new() {
     fi
     local -a env=(-e "CARGO_BUILD_JOBS=$jobs" -e "NEXTEST_TEST_THREADS=$jobs")
     tmux new-session -d -s "$session" -n claude -c "$path" "${env[@]}" "${cmd[@]}"
-    tmux new-window -d -t "=$session" -n watch -c "$path" "${env[@]}" scripts/watch.sh
+    tmux new-window -d -t "=$session" -n watch -c "$path" "${env[@]}" "$root/scripts/watch.sh"
     echo "agent: started $name with $jobs cores for each of cargo and the watcher."
   fi
   echo "agent: to look at it: tmux attach -t $session"
 }
 
 cmd_list() {
-  local bad=0 wt label branch dirty tree result watcher session unpushed
+  local bad=0 wt label branch dirty tree result watcher session unpushed commits
   printf '%-22s %-22s %7s  %-11s %-7s %-5s %s\n' \
     CHECKOUT BRANCH CHANGES CHECKS WATCHER TMUX "NOT PUSHED"
   while read -r wt; do
@@ -140,8 +183,15 @@ cmd_list() {
     unpushed=$(git -C "$wt" rev-list --count HEAD --not --remotes 2> /dev/null || echo "?")
     printf '%-22s %-22s %7s  %-11s %-7s %-5s %s\n' \
       "$label" "$branch" "$dirty" "$result" "$watcher" "$session" "$unpushed commits"
-    if [ "$wt" = "$root" ] && git rev-parse -q --verify HEAD > /dev/null; then
-      if [ "$dirty" != 0 ] || [ "$branch" != main ]; then bad=1; fi
+    if [ "$wt" = "$root" ]; then
+      if ! commits=$(git -C "$root" rev-list --all --max-count=1 2> /dev/null); then
+        bad=1
+      elif [ -n "$commits" ]; then
+        if ! git -C "$wt" rev-parse -q --verify HEAD > /dev/null 2>&1 \
+          || [ "$dirty" != 0 ] || [ "$branch" != main ]; then
+          bad=1
+        fi
+      fi
     fi
   done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
   if [ "$bad" = 1 ]; then
@@ -155,7 +205,10 @@ cmd_rm() {
   local name=${1:-}
   check_name "$name"
   local path="$wt_dir/$name"
+  [ ! -L "$wt_dir" ] || die "$wt_dir is a symlink."
+  [ ! -L "$path" ] || die "$path is a symlink, not a worktree of this repository."
   [ -d "$path" ] || die "there is no worktree $path."
+  verify_worktree "$path"
   [ -z "$(git -C "$path" status --porcelain)" ] \
     || die "$name has changes that are not committed. Nothing was removed."
   local unpushed
@@ -169,11 +222,13 @@ cmd_rm() {
   # pull request stays, and so does one that was merged by squashing.
   local base=main
   ! git rev-parse -q --verify refs/remotes/origin/main > /dev/null || base=origin/main
-  if git merge-base --is-ancestor "$name" "$base"; then
-    git branch -q -D "$name"
-    echo "agent: deleted the branch $name: $base holds all of it."
-  else
-    echo "agent: kept the branch $name: $base does not hold all of it."
+  if git rev-parse -q --verify "refs/heads/$name" > /dev/null; then
+    if git merge-base --is-ancestor "refs/heads/$name" "$base"; then
+      git branch -q -D "$name"
+      echo "agent: deleted the branch $name: $base holds all of it."
+    else
+      echo "agent: kept the branch $name: $base does not hold all of it."
+    fi
   fi
 }
 
