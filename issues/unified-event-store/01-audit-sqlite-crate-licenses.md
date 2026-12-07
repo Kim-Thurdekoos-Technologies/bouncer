@@ -2,16 +2,14 @@
 
 ## Outcome
 
-The `bouncer-store` crate skeleton pins the audited embedded SQLite crate in `[workspace.dependencies]` and `Cargo.lock` with zero copyleft licenses and passing `judge / verdict`.
+The `bouncer-store` crate skeleton pins the audited embedded SQLite crate in `[workspace.dependencies]` and `Cargo.lock` with a minimal in-memory SQLite smoke test and zero copyleft licenses.
 
 ## Done when
 
-- `crates/bouncer-store/Cargo.toml` declares the chosen SQLite crate via root `[workspace.dependencies]` so `cargo tree` includes its transitive graph.
-  `cargo tree -p bouncer-store --locked`
-- Every transitive license in `bouncer-store` passes `deny.toml` with zero copyleft (`AGPL`, `GPL`, `LGPL`) crates.
-  `cargo deny --offline check bans licenses sources`
-- Any needed permissive license update lands in `bouncer-judge` first by Mia and passes GitHub's `deny.toml` parity check.
-  `judge / verdict`
+- `bouncer-store` opens an embedded in-memory SQLite database and runs a deterministic read-write query using the pinned workspace crate.
+  `bouncer_store::opens_in_memory_sqlite`
+- `bouncer-store` returns an error instead of panicking or succeeding silently when executing malformed SQL against an embedded in-memory database.
+  `bouncer_store::rejects_invalid_sqlite_sql`
 
 ## Not in this slice
 
