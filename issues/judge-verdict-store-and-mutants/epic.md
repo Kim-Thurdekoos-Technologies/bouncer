@@ -6,11 +6,11 @@
 
 ## Decision
 
-The 6 December 2026 `#115` pilot trial (`PR #205`) passed end-to-end, left `verdicts.json` empty, exposed `cargo-mutants` custom-enum friction, and ran no live failing Rust PR on Bouncer; on 7 December 2026 Mia asked to file this follow-up epic.
+After the 6 December 2026 `#115` pilot (`PR #205`), Mia filed this follow-up on 7 December 2026. She chose an automated post-merge `verdicts.json` workflow for slice 01 and fail-closed custom-enum checks for slice 02.
 
 ## Done when
 
-- Slice 01 records verified merged-slice verdicts in `actions/slice-gate/policy/verdicts.json` and blocks pre-merge replays from that store.
+- Slice 01 runs an automated post-merge judge workflow that records verified merged-slice verdicts in `actions/slice-gate/policy/verdicts.json` and blocks pre-merge replays from that store.
 - Slice 02 reports zero viable custom-enum mutants fail-closed with per-selector counts and no patch leaks.
 - Slice 03 pins `.github/workflows/ci.yml` to the tested slice 02 `bouncer-judge` SHA.
 - Slice 04 records live Bouncer trials for weak Rust tests, store replay, and passing Rust code.
@@ -23,5 +23,5 @@ The 6 December 2026 `#115` pilot trial (`PR #205`) passed end-to-end, left `verd
 
 ## Open questions for Mia
 
-- Keep `verdicts.json` entries as Mia-merged records in `bouncer-judge` (slice 01 default), or amend slice 01 for an automated post-merge judge workflow?
-- When a changed Rust function returns a custom non-`Default` enum with zero viable mutants, should `bouncer-judge` keep failing closed until refactored or allow a Mia-bound selector exception?
+- How should the automated post-merge workflow authenticate to `bouncer-judge`: a scoped GitHub App or a dedicated fine-grained PAT?
+- How should `verdicts.json` updates land under `bouncer-judge` branch protection: an auto-opened PR or a dedicated verdicts branch/storage?
