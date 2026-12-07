@@ -219,7 +219,20 @@ tree hash, and each worktree has its own `.bouncer-dev/`. Each worktree costs tw
 directories under `~/.cargo/build/`, and nothing removes them.
 
 `scripts/tests/guards.sh` tests the guards and `scripts/tests/agent.sh` tests the launcher.
-Both are steps in `scripts/ci.sh`.
+Both are steps in `scripts/ci.sh`. `scripts/tests/guards.sh` runs every
+`scripts/tests/guards-*.sh` suite in sorted order. Each suite runs in its own temporary
+repository through `scripts/tests/guard-helpers.sh` and `scripts/tests/lib.sh`, and any
+single suite can be run directly:
+
+- `scripts/tests/guards-config.sh` — `.claude/settings.json` and `.agents/` configuration.
+- `scripts/tests/guards-git-hooks.sh` — `scripts/guard.sh` and `.githooks/`.
+- `scripts/tests/guards-issue.sh` — Claude and Antigravity `issue-guard.sh`.
+- `scripts/tests/guards-review.sh` — `review-guard` hooks and `scripts/review-evidence.sh` round caps.
+- `scripts/tests/guards-stop-gate.sh` — Claude and Antigravity `stop-gate.sh`.
+- `scripts/tests/guards-worktree.sh` — Claude and Antigravity `worktree-guard.sh`.
+
+Parallel sessions add or edit tests in their guard's own `guards-<topic>.sh` file, so
+separate changes do not collide on a single file.
 
 ## Opening pull requests
 
