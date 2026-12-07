@@ -5,6 +5,7 @@
 //! another crate.
 
 pub mod required_measurements;
+pub mod rule_locks;
 
 /// The version of the engine, as written in the workspace manifest.
 #[must_use]
