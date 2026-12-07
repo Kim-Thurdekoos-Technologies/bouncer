@@ -15,7 +15,7 @@
 
 ## Not in this slice
 
-- Pinning Bouncer's `.github/workflows/ci.yml` or running live Bouncer trial PRs (slice 03).
+- Pinning Bouncer's `.github/workflows/ci.yml` (slice 03) or recording live Bouncer trial PRs (slice 04).
 - Implementing in Bouncer. This slice belongs in `bouncer-judge` and closes by hand.
 
 ## Read first

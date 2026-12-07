@@ -6,13 +6,14 @@
 
 ## Decision
 
-On 6 December 2026 Mia asked to file post-Stage-5 judge gap epics after reviewing the system-one principles. Nothing is approved to build until Mia answers the open questions.
+On 6 December 2026 Mia asked to file judge gap epics for work after Stage 5 starts. Nothing here is approved to build until Mia answers the open questions.
 
 ## Done when
 
 - Slice 01 defines and tests the bounded deterministic summary packet schema in `bouncer-judge`.
 - Slice 02 prunes raw check dumps in `judge.yml`, writes one Step Summary, and fails closed on leaks.
-- Slice 03 pins `.github/workflows/ci.yml` and verifies clean pass, policy fail, and `ci.sh` fail trial PRs.
+- Slice 03 pins `.github/workflows/ci.yml` in Bouncer to the tested slice 02 `bouncer-judge` revision.
+- Slice 04 records live Bouncer trial PRs confirming clean pass, policy fail, and `ci.sh` fail summaries.
 
 ## Not in this epic
 
