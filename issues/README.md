@@ -16,7 +16,9 @@ the check, and she accepts them by merging.
    moving an issue to `Ready` on Project 11 or adding the repository label `approved-to-build`.
 
 Merging a planning pull request files the issue text on GitHub for review; it does not by itself
-authorize a builder to start coding. Builders start work only on a slice whose file is on `main`
+authorize a builder to start coding. Planning PRs (including new epics with at least one slice)
+and closed-epic retirements use GitHub's native owner-review gate (`bouncer-require-owner-review`)
+rather than judge-side approval commits. Builders start work only on a slice whose file is on `main`
 and that Mia has moved to `Ready` on Project 11 or labeled `approved-to-build`.
 
 The files are the text. The issues on GitHub are the status: open, closed, and progress. Never
@@ -122,7 +124,9 @@ A builder cannot grant that exception. The proposed judge check binds it to the 
 
 One epic is for one module, or for one slice through all the modules. One slice is for one pull
 request, except a slice whose work is done outside this repository. Such a slice says so, and a
-person closes its issue by hand. Write the epic and all its slices together. Mia merges them to
+person closes its issue by hand. Write the epic and all its slices together (at least one slice
+for a new epic). Planning PRs and closed-epic retirements use GitHub's native
+`bouncer-require-owner-review` gate instead of judge-side approval commits. Mia merges them to
 file the issues on GitHub, then moves approved slices to `Ready` (or labels them
 `approved-to-build`) before implementation starts. When an epic's issue is closed, a later pull
 request removes its folder.
