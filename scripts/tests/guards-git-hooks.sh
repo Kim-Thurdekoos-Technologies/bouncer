@@ -35,6 +35,15 @@ check 0 "allowed in the main checkout on another branch, outside the sandbox" \
   env -u IS_SANDBOX scripts/guard.sh commit
 git checkout -q main
 check 0 "allowed in a worktree on its branch" sh -c "cd '$one' && scripts/guard.sh commit"
+git -C "$one" checkout -q --detach HEAD
+check 0 "allowed in a worktree on a detached HEAD" sh -c "cd '$one' && scripts/guard.sh commit"
+git -C "$one" checkout -q one
+git checkout -q --detach HEAD
+check 1 "refused in the main checkout on a detached HEAD, in the sandbox" scripts/guard.sh commit
+says "main checkout"
+check 0 "allowed in the main checkout on a detached HEAD, outside the sandbox" \
+  env -u IS_SANDBOX scripts/guard.sh commit
+git checkout -q main
 mkdir -p "$tmp/nongit"
 check 1 "refused outside a git repo, in the sandbox" \
   sh -c "cd '$tmp/nongit' && '$repo/scripts/guard.sh' commit"
@@ -155,5 +164,50 @@ says "guard: this push would change main"
 check 1 "pre-push refuses unresolvable commit SHA" \
   sh -c "cd '$one' && printf 'refs/heads/bad deadbeefdeadbeefdeadbeefdeadbeefdeadbeef refs/heads/bad %s\n' '$zeros' | .githooks/pre-push"
 says "could not resolve pushed tree"
+check 1 "pre-push refuses non-hex local SHA" \
+  sh -c "cd '$one' && printf 'refs/heads/two two refs/heads/two %s\n' '$zeros' | .githooks/pre-push"
+says "invalid commit SHA"
+
+echo "pre-push runs scripts/ci.sh when pushing HEAD"
+git -C "$one" checkout -q -b ci-check
+cat > "$one/scripts/ci.sh" << EOF
+#!/usr/bin/env bash
+: > "$tmp/ci-ran"
+if [ -f "$tmp/allow-ci" ]; then
+  exit 0
+fi
+echo "stub ci: FAIL" >&2
+exit 1
+EOF
+chmod +x "$one/scripts/ci.sh"
+git -C "$one" add scripts/ci.sh && git -C "$one" commit -q -m "stub ci for pre-push test"
+ci_sha=$(git -C "$one" rev-parse HEAD)
+
+rm -f "$tmp/ci-ran" "$tmp/allow-ci"
+check 1 "pushing clean HEAD fails when scripts/ci.sh fails" \
+  git -C "$one" -c core.hooksPath=.githooks push -q origin ci-check
+says "stub ci: FAIL"
+check 0 "scripts/ci.sh ran for clean HEAD push" test -f "$tmp/ci-ran"
+check 1 "remote does not have refs/heads/ci-check when scripts/ci.sh fails" \
+  git -C "$remote" rev-parse -q --verify refs/heads/ci-check
+
+rm -f "$tmp/ci-ran"
+check 1 "pre-push with empty stdin on clean worktree fails when scripts/ci.sh fails" \
+  sh -c "cd '$one' && .githooks/pre-push < /dev/null"
+says "stub ci: FAIL"
+check 0 "scripts/ci.sh ran for empty-stdin pre-push" test -f "$tmp/ci-ran"
+
+rm -f "$tmp/ci-ran"
+: > "$tmp/allow-ci"
+check 0 "pushing clean HEAD succeeds when scripts/ci.sh passes" \
+  git -C "$one" -c core.hooksPath=.githooks push -q origin ci-check
+check 0 "scripts/ci.sh ran for passing HEAD push" test -f "$tmp/ci-ran"
+check 0 "remote refs/heads/ci-check matches pushed commit" \
+  sh -c "[ \"\$(git -C '$remote' rev-parse -q --verify refs/heads/ci-check)\" = '$ci_sha' ]"
+
+rm -f "$tmp/ci-ran" "$tmp/allow-ci"
+check 0 "deleting remote branch ci-check succeeds without running scripts/ci.sh" \
+  git -C "$one" -c core.hooksPath=.githooks push -q origin :ci-check
+check 1 "scripts/ci.sh did not run for delete-only push" test -f "$tmp/ci-ran"
 
 finish guards-git-hooks
