@@ -3,11 +3,65 @@
 # checked again, so with the watcher running this takes about a second. A push that would
 # change main on the remote is refused first (scripts/guard.sh).
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
-scripts/guard.sh push
-if [ -n "$(git status --porcelain)" ]; then
-  echo "pre-push: there are changes that are not committed. Commit or stash them, so that what" >&2
-  echo "pre-push: is checked is what is pushed." >&2
+
+top=$(git rev-parse --show-toplevel 2> /dev/null) || {
+  echo "pre-push: this is not a git repository." >&2
   exit 1
+}
+cd "$top"
+
+tmp_refs=$(mktemp)
+trap 'rm -f "$tmp_refs"' EXIT
+cat > "$tmp_refs"
+
+scripts/guard.sh push < "$tmp_refs"
+
+head_sha=$(git rev-parse -q --verify HEAD 2> /dev/null || true)
+saw_ref=0
+need_head_ci=0
+
+while IFS= read -r line || [ -n "$line" ]; do
+  local_ref="" local_sha="" remote_ref="" remote_sha="" extra=""
+  IFS=$' \t' read -r local_ref local_sha remote_ref remote_sha extra <<< "$line" || true
+  [ -n "$local_ref" ] || continue
+  if [ -z "$local_sha" ] || [ -z "$remote_ref" ] || [ -z "$remote_sha" ] || [ -n "$extra" ]; then
+    echo "pre-push: malformed push ref line: $line" >&2
+    exit 1
+  fi
+  saw_ref=1
+  if [[ "$local_sha" =~ ^0+$ ]]; then
+    continue
+  fi
+  if ! [[ "$local_sha" =~ ^[0-9a-fA-F]+$ ]]; then
+    echo "pre-push: refusing $local_ref ($local_sha): invalid commit SHA." >&2
+    exit 1
+  fi
+  pushed_tree=$(git rev-parse -q --verify "${local_sha}^{tree}" 2> /dev/null) || {
+    echo "pre-push: refusing $local_ref ($local_sha): could not resolve pushed tree." >&2
+    exit 1
+  }
+  if ! [[ "$pushed_tree" =~ ^[0-9a-f]+$ ]]; then
+    echo "pre-push: refusing $local_ref ($local_sha): invalid tree hash '$pushed_tree'." >&2
+    exit 1
+  fi
+  if [ -n "$head_sha" ] && [ "$local_sha" = "$head_sha" ]; then
+    need_head_ci=1
+  else
+    result=$(cat ".bouncer-dev/ci/$pushed_tree/result" 2> /dev/null || true)
+    if [ "$result" != PASS ]; then
+      echo "pre-push: refusing $local_ref ($local_sha, tree $pushed_tree): checks are ${result:-NOT CHECKED}, not PASS." >&2
+      exit 1
+    fi
+  fi
+done < "$tmp_refs"
+rm -f "$tmp_refs"
+
+if [ "$saw_ref" = 0 ] || [ "$need_head_ci" = 1 ]; then
+  dirty=$(git status --porcelain)
+  if [ -n "$dirty" ]; then
+    echo "pre-push: there are changes that are not committed. Commit or stash them, so that what" >&2
+    echo "pre-push: is checked is what is pushed." >&2
+    exit 1
+  fi
+  scripts/ci.sh
 fi
-scripts/ci.sh
