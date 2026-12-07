@@ -12,7 +12,7 @@
   `bouncer_proposal::builds_fenced_packet`
 - Measured rows skip model calls, while mandatory rows drop `does_not_apply` up front via hash-pinned row-kind templates.
   `bouncer_proposal::scopes_row_choices`
-- Parallel `noul`/`choice`/`score` checks run via `bouncer-privacy` and return pure-data advisory findings for deterministic roll-up.
+- Parallel 0-1 binary `noul`, `choice`, and `score` checks run via `bouncer-privacy`, returning pure-data advisory findings for roll-up.
   `bouncer_proposal::runs_parallel_checks`
 
 ## Not in this slice
