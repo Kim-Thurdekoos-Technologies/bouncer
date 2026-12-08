@@ -8,6 +8,7 @@ pub mod exceptions;
 pub mod failure_routing;
 pub mod human_confirmations;
 pub mod human_gates;
+pub mod idempotent_writes;
 pub mod required_measurements;
 pub mod rule_changes;
 pub mod rule_locks;
