@@ -13,6 +13,7 @@ publish = false
 bouncer-core = { path = "crates/bouncer-core" }
 
 clap = { version = "4", features = ["derive"] }
+rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
 
 # Test-only
 assert_cmd = "2"
