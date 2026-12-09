@@ -150,17 +150,19 @@ and over the 5 December non-blocking AI rule:
    - Reuse `athurdekoos-bot` across both repositories with two strictly separate single-repo
      fine-grained PATs stored mode `0600` outside git in `~/.config/bouncer-sandboxes/` and injected
      per-sandbox via `sbx`:
-     - `agy-bouncer` (mounts `~/dev/bouncer-parent/bouncer/` only): scoped strictly to `bouncer`
-       (`contents: write`, `pull_requests: write`, `actions: read`, `issues: read`; `workflows: write`
-       OFF; `bouncer-judge` returns HTTP `404`).
-     - `agy-bouncer-judge` (mounts `~/dev/bouncer-parent/bouncer-judge/` only): scoped strictly to
-       `bouncer-judge` (`contents: write`, `pull_requests: write`, `workflows: write`, `actions: read`,
+     - `shell-bouncer` (initially provisioned as `agy-bouncer`, mounts `~/dev/bouncer-parent/bouncer/`
+       only): scoped strictly to `bouncer` (`contents: write`, `pull_requests: write`,
+       `actions: read`, `issues: read`; `workflows: write` OFF; `bouncer-judge` returns HTTP `404`).
+     - `shell-bouncer-judge` (initially provisioned as `agy-bouncer-judge`, mounts
+       `~/dev/bouncer-parent/bouncer-judge/` only): scoped strictly to `bouncer-judge`
+       (`contents: write`, `pull_requests: write`, `workflows: write`, `actions: read`,
        `issues: read`; `bouncer` returns HTTP `404`).
    - Each sandbox runs Antigravity (`agy`) autonomously inside `sbx` with its own container-generated
      signing-only SSH key registered on `athurdekoos-bot`, `ssh.agentForwardingEnabled = false`,
      `--static-mcp none`, `--skills off`, per-sandbox network deny rules blocking GitHub SSH/port 22,
-     `ssh.github.com:443`, `api.cloudflare.com`, and Gmail mail ports, and zero mounts of `proj-mgmt`
-     or the sibling repository.
+     `ssh.github.com:443`, `api.cloudflare.com`, and Gmail mail ports, and single-repo workspace
+     isolation (Mia lifted the formal white-room restriction on 8 December 2026; builder sandboxes
+     still mount only their own repository).
 2. **Zero-approval admin-only merge lock trial (refines point 1).**
    - Trial replacing mandatory code-owner approval clicks with a dedicated Admin-bypassable `update`
      restriction ruleset on `main` (`0` required approvals) on `bouncer-judge` first
@@ -169,8 +171,10 @@ and over the 5 December non-blocking AI rule:
      to `bouncer` only after Mia confirms the one-click merge experience on `bouncer-judge`.
 3. **PyTorch/NumPy-style blocking decision-model CI under Split Rulesets.**
    - Supersedes the 5 December "AI never blocks anywhere" rule for GitHub pull request checks.
-   - `bouncer-judge` emits transparent, per-category GitHub Check Runs (`decision-model / *`)
-     alongside deterministic checks (`judge / verdict` and `deterministic / *`).
+   - `bouncer-judge` emits 4 transparent, per-category GitHub Check Runs backed by hosted Fastino
+     GLiDE (`fastino/GLiDE`, serving ID `glide_ro27`, `store: false`, `X-Fastino-Data-Retention`
+     exit-5 stop; `promise-match`, `scope-discipline`, `pr-description-match`, `mutant-triage`)
+     strictly after deterministic checks pass (`judge / verdict`, `deterministic / *`).
    - Enforced on `main` through **Split Rulesets**:
      - **Ruleset A (zero-bypass):** deterministic checks (`judge / verdict` / `deterministic / *`)
        remain strictly non-bypassable.
@@ -178,8 +182,9 @@ and over the 5 December non-blocking AI rule:
        block merges immediately for builders, while `@athurdekoos` alone can override a false
        positive or model outage without weakening deterministic rules.
 4. **Tailored `bouncer-judge` builder and eval kit.**
-   - `bouncer-judge` uses native GitHub Issues (`bouncer-judge#29`–`#82`+), a minimal parallel
-     worktree/guard/PR kit (`just check`, `just agent`, `just pr`), and a local fixture-repo plus
-     live decision-model eval runner (`just eval`). Live eval API keys stay container-only outside
-     git in `~/.config/bouncer-judge/eval.env` (mode `0600`, guarded by `gitleaks`; Mia declined a
-     separate spend cap on 8 December 2026).
+   - `bouncer-judge` uses native GitHub Issues (`gh issue list --label ready`, reconciled under
+     `bouncer-judge#29`–`#82`), a minimal parallel worktree/guard/PR kit (`just check`, `just agent`,
+     `just pr`), and a local fixture-repo plus live Fastino GLiDE calibration eval runner
+     (`just eval`). Live `FASTINO_API_KEY` keys stay container-only outside git in
+     `~/.config/bouncer-judge/eval.env` (mode `0600`, guarded by `gitleaks`; Mia declined a separate
+     spend cap on 8 December 2026).

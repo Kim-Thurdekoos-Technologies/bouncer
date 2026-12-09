@@ -14,18 +14,17 @@ Something an AI made goes in, a locked list of rules is held against it, and it 
 when the checks that count have passed or a named person has allowed an exception.
 [PLAN.md](PLAN.md) plans to build the checking module first, in a stage that is still a proposal.
 
-**Nothing of the engine is built yet.** The workspace holds a skeleton: one library crate
-and one command that only prints its version. What exists is the ground to build on: the
-checks, the watcher, the review procedure and this file.
+**Stage 5 is underway.** `crates/bouncer-core` holds the completed checking-module primitives
+and early workflow-engine slices, `crates/bouncer-store` holds the audited SQLite crate skeleton,
+and `crates/bouncer-cli` is the CLI entry point.
 
 [PLAN.md](PLAN.md) has the order of the work and the state of each stage. `HANDOFF.md` and
 `LOG.md` are the running record: where the work stands, what Mia decided, and what happened.
-The record is kept in the main checkout on Mia's Mac. It is not in the repository, so a
-worktree does not have it. When you need the record and cannot read it, ask.
+They live in `~/dev/bouncer-parent/` (outside both git repositories, so a worktree does not have
+them). When you need the record and cannot read it, ask.
 
-**The white room.** Builders never open Stage Manager's code, and the folder `proj-mgmt` is
-not to be read. This is a working rule and not a decision of Mia's. The planning session took
-it on 3 December 2026, after Mia twice asked what it thought. Mia can change it.
+**White room lifted (8 December 2026).** Mia dropped the white-room restriction; `shell-bouncer`
+still mounts only `bouncer/` for clean repo isolation.
 
 [docs/verification-engine-2026-12-03.md](docs/verification-engine-2026-12-03.md) describes
 the checking module in nine parts and 52 subparts, and calls it "the verification engine". It
@@ -64,7 +63,8 @@ work. They are not a design for Bouncer.
 
 The watcher, `just ci`, the pre-push hook and GitHub use the steps in [scripts/ci.sh](scripts/ci.sh).
 See the [development guide](docs/development.md) for setup, local results and workflow logs.
-GitHub also runs zizmor on workflow files. Its required `judge / verdict` needs both jobs to pass.
+GitHub also runs zizmor on workflow files. Zero-bypass `judge / verdict` requires deterministic
+checks to pass; planned Fastino GLiDE `decision-model / *` Check Runs block under Split Ruleset B.
 
 ## How to work here
 
@@ -121,7 +121,7 @@ Review rules, for any reviewer, human or AI:
   `bouncer-core` may not have, such as files or the network. Declare every dependency once in the
   root `Cargo.toml` under `[workspace.dependencies]`.
 - `PLAN.md` has the stages in order and their state. `HANDOFF.md` and `LOG.md` are the running
-  record (not in git; only in the main checkout on Mia's Mac). `issues/` holds the issue files,
+  record (not in git; kept in `~/dev/bouncer-parent/` on Mia's Mac). `issues/` holds the issue files,
   which a GitHub job files after a merge to `main`. `docs/` holds the checking module description,
   UI and backend design rules, Stage Manager sketches Mia liked, `development.md`, `research/`,
   and `adr/`. `scripts/` holds the command and hook scripts, with their tests in `tests/`.
@@ -171,8 +171,7 @@ Bouncer exists because work should not be let through by its author; the same ho
 
 - Work in your own worktree, made by `just agent <name>`. Nobody edits the main checkout or
   another agent's worktree. A hook refuses such an edit, and `scripts/guard.sh` refuses a
-  commit in the main checkout and any push that changes `main`. The one exception is the
-  running record, which the planning session keeps in the main checkout.
+  commit in the main checkout and any push that changes `main`.
 - Work on a branch. Never commit to `main`, never force-push, never merge a pull request. Sandbox
   builders run as `athurdekoos-bot` with a narrow token and sign every commit. `bouncer-main`
   requires a PR, signed merge commits, and `judge / verdict` (non-strict up-to-date).
