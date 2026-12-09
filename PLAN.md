@@ -134,6 +134,14 @@ workflow. The judge repository has no checks of its own.
 The narrow token and the network rules are set for the sandbox `claude-bouncer` alone. Any
 other sandbox that works on this folder is outside them, until it is given the same.
 
+**Superseded on 6–8 December 2026 (Pacific time), see [ADR 0005](docs/adr/0005-builder-identity-and-judge-enforcement.md).**
+`claude-bouncer` and `shell-bouncer` were retired on 8 December 2026 in favor of two hardened
+Antigravity (`agy`) sandboxes under `~/dev/bouncer-parent/`: `agy-bouncer` (`bouncer` only,
+`workflows: write` off) and `agy-bouncer-judge` (`bouncer-judge` only, `workflows: write` on). Both
+use `athurdekoos-bot` with separate single-repo fine-grained PATs, fresh container-only signing
+keys, global `ssh.agentForwardingEnabled = false`, and per-sandbox SSH/port-443/Cloudflare/Gmail
+deny rules. `HANDOFF.md` and `LOG.md` now live in `~/dev/bouncer-parent/` outside both git repos.
+
 ## Stage 3: the agent's kit
 
 **Done.**
@@ -244,18 +252,18 @@ used by github as a one it's tests", by the same mechanism as in Stage Manager. 
 had two tools that fit: deterministic grading against locked requirements, and an AI model
 judging plan completion lines.
 
-On 5 December 2026 Mia settled the question: **AI never blocks anywhere.** Model answers are
-advice only, and a missing model answer waits on a person. On GitHub, branch rules enforce a
-pull request, signed commits, and `bouncer-judge` (`judge / verdict`), while Mia merges by
-hand. Planned deterministic checks (whole-engine requirements grading and deterministic
-multi-builder round checks for file ownership and grade non-regression) will also run without
-AI verdicts.
+On 5 December 2026 Mia initially settled the question as non-blocking deterministic CI only. On
+**8 December 2026** Mia superseded that rule for GitHub PR checks in [ADR 0005](docs/adr/0005-builder-identity-and-judge-enforcement.md):
 
-The [slice contract](docs/done-when-contract.md) defines the deterministic slice form,
-protected slice assignment, isolated evidence collection, and test-strength checks
-(`issues/done-when/`, slices 01 to 05). Earlier model-verdict, retry, gate-rollout, and
-model-impact issues (`#66` to `#69` and `#83` to `#86`) were closed on GitHub on 5 December
-2026 on Mia's word.
+- **Split Rulesets on `main`:** Ruleset A (zero-bypass) enforces deterministic checks
+  (`judge / verdict` / `deterministic / *`); Ruleset B (Admin-bypassable) enforces PyTorch/NumPy-style
+  per-category decision-model Check Runs (`decision-model / *`) that **block immediately** for
+  builders while letting `@athurdekoos` alone override a false positive or API outage.
+- **Deterministic checks stay primary:** The [slice contract](docs/done-when-contract.md)
+  (`approved-to-build`, frozen `Done when` selectors, `cargo-mutants`) and planned whole-engine
+  requirements grade and multi-builder round checks remain deterministic and non-bypassable. Judge
+  and decision-model epics now live natively in `bouncer-judge` (`bouncer-judge#29`–`#82`+). Earlier
+  model-verdict and model-impact issues (`#66`–`#69` and `#83`–`#86`) remain closed in `bouncer`.
 
 ### The shape diff comment on a pull request
 
@@ -285,13 +293,14 @@ These are a proposal. They get their own detail when Mia accepts them.
 
 ## Who does what
 
-- **The planning session** (on the Mac, in `dev/`) keeps this plan, `HANDOFF.md` and the log,
-  asks Mia the questions, and sets up GitHub on her word. It has read Stage Manager's documents,
-  so it does not build the engine.
-- **The Bouncer session** (in the sandbox) built the ground in this folder. Changes inside the
-  repository are its work, through pull requests.
-- **A session on the Mac, started in this folder,** wrote the first page of stage 4. It works
-  in a worktree and runs the checks in the sandbox. So far most pull requests have come from
-  sessions on the Mac, and not from the sandbox.
-- **Mia** decides and holds the keys. She merges each pull request by hand, or tells the
-  planning session to merge the ones she names.
+- **The strategic coordinator session** (on Mia's Mac, in `~/dev/bouncer-parent/`) keeps
+  `HANDOFF.md` and `LOG.md` outside both repositories, coordinates cross-repo SHA-pin handshakes,
+  manages sandbox provisioning and GitHub rulesets on Mia's word, and never opens Stage Manager's
+  code (`~/dev/proj-mgmt/`).
+- **The `agy-bouncer` sandbox** (`athurdekoos-bot`, PAT #1, mounts `bouncer/` only) runs parallel
+  Rust builders in `.claude/worktrees/<name>` via `just agent`.
+- **The `agy-bouncer-judge` sandbox** (`athurdekoos-bot`, PAT #2, mounts `bouncer-judge/` only)
+  runs parallel judge builders on native GitHub Issues (`bouncer-judge#29`–`#82`+) and local
+  fixture/live evals (`just eval`).
+- **Mia (`@athurdekoos`)** decides, sets GitHub policy, and merges every pull request by hand (or
+  explicitly authorizes a named PR merge).
