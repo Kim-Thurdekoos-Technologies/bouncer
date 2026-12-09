@@ -80,8 +80,8 @@ GitHub also runs zizmor on workflow files. Its required `judge / verdict` needs 
 4. **Small changes.** One purpose for each branch and each pull request, and about 400 lines
    added and removed at most. The merge review returns SPLIT above that.
 5. **Tests come with the code.** Every behavior you add has a test that fails when the
-   behavior is broken. See it fail before you write the code: `just red`, then `just green`
-   (a record, not a lock). `just review-evidence` breaks the changed lines to find out.
+   behavior is broken. `just review-evidence` and `bouncer-judge` break the changed lines with
+   `cargo-mutants` to prove it.
 
 ## Done
 
