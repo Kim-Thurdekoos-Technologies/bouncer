@@ -2,7 +2,7 @@
 
 ## Outcome
 
-`bouncer-privacy` adds a stateless System-One classifier (backed by Fastino GLiDE) for `bouncer-proposal` with typed `noul`, `choice`, and `score` replies, pinned templates, and parallel fan-out.
+`bouncer-privacy` adds a stateless Fastino GLiDE classifier for `bouncer-proposal` with typed `noul`, `choice`, and `score` replies, pinned templates, and parallel fan-out.
 
 ## Done when
 
@@ -17,7 +17,7 @@
 
 ## Not in this slice
 
-- Proposal prompts or GitHub CI decision-model checks (owned standalone by `bouncer-judge`).
+- Proposal prompts or GitHub CI checks (in `bouncer-judge`).
 - Blocking AI checks or multi-turn loops.
 
 ## Read first
