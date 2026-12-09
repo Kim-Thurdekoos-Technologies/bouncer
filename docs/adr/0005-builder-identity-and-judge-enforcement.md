@@ -1,6 +1,7 @@
 # 0005 Builder identity, sandbox isolation, and judge enforcement
 
-**Status:** Accepted on 2026-12-06 (Pacific time), amended on 2026-12-06 (Decisions 1, 2a, and 3).
+**Status:** Accepted on 2026-12-06 (Pacific time), amended on 2026-12-06 (Decisions 1, 2a, and 3)
+and on 2026-12-08 (Dual-PAT sandboxes, Split Rulesets, and blocking decision-model CI).
 Written by Antigravity on 2026-12-06 (UTC) from Mia's 6 December 2026 decisions (`J1`–`J6`) in
 the planning session. Point 1 supersedes the shared-account sandbox token in
 [record 0002](0002-judge-repository.md) (point 4) and [record 0003](0003-token-reads-runs.md).
@@ -137,3 +138,48 @@ On 6 December 2026 Mia approved three refinements over points 1, 3, and 5 above:
    governance lane for docs, ADRs, hooks, workflows, and scripts (never mixed with product or
    planning files). Unlock `scripts/tests/*`, `scripts/issue-sync.sh`, and
    `scripts/project-board-sync.sh` in `bouncer-judge` so script fixes ship with tests in one PR.
+
+## Amendment (2026-12-08, Dual-PAT sandboxes, Split Rulesets, and Blocking Decision-Model CI)
+
+On 8 December 2026 (Pacific time) Mia approved four architectural refinements over points 1 and 2
+and over the 5 December non-blocking AI rule:
+
+1. **Three-plane workspace and dual single-repo PATs for `athurdekoos-bot` (amends points 1 and 2).**
+   - Strategic coordinator sessions run on Mia's Mac in `~/dev/bouncer-parent/` (holding
+     `HANDOFF.md` and `LOG.md` outside both git repositories) above `bouncer/` and `bouncer-judge/`.
+   - Reuse `athurdekoos-bot` across both repositories with two strictly separate single-repo
+     fine-grained PATs stored mode `0600` outside git in `~/.config/bouncer-sandboxes/` and injected
+     per-sandbox via `sbx`:
+     - `agy-bouncer` (mounts `~/dev/bouncer-parent/bouncer/` only): scoped strictly to `bouncer`
+       (`contents: write`, `pull_requests: write`, `actions: read`, `issues: read`; `workflows: write`
+       OFF; `bouncer-judge` returns HTTP `404`).
+     - `agy-bouncer-judge` (mounts `~/dev/bouncer-parent/bouncer-judge/` only): scoped strictly to
+       `bouncer-judge` (`contents: write`, `pull_requests: write`, `workflows: write`, `actions: read`,
+       `issues: read`; `bouncer` returns HTTP `404`).
+   - Each sandbox runs Antigravity (`agy`) autonomously inside `sbx` with its own container-generated
+     signing-only SSH key registered on `athurdekoos-bot`, `ssh.agentForwardingEnabled = false`,
+     `--static-mcp none`, `--skills off`, per-sandbox network deny rules blocking GitHub SSH/port 22,
+     `ssh.github.com:443`, `api.cloudflare.com`, and Gmail mail ports, and zero mounts of `proj-mgmt`
+     or the sibling repository.
+2. **Zero-approval admin-only merge lock trial (refines point 1).**
+   - Trial replacing mandatory code-owner approval clicks with a dedicated Admin-bypassable `update`
+     restriction ruleset on `main` (`0` required approvals) on `bouncer-judge` first
+     (`bouncer-judge-admin-merge-only` alongside zero-bypass `bouncer-judge-main`). This blocks
+     `athurdekoos-bot` from merging passing PRs while giving `@athurdekoos` a one-click merge. Roll
+     to `bouncer` only after Mia confirms the one-click merge experience on `bouncer-judge`.
+3. **PyTorch/NumPy-style blocking decision-model CI under Split Rulesets.**
+   - Supersedes the 5 December "AI never blocks anywhere" rule for GitHub pull request checks.
+   - `bouncer-judge` emits transparent, per-category GitHub Check Runs (`decision-model / *`)
+     alongside deterministic checks (`judge / verdict` and `deterministic / *`).
+   - Enforced on `main` through **Split Rulesets**:
+     - **Ruleset A (zero-bypass):** deterministic checks (`judge / verdict` / `deterministic / *`)
+       remain strictly non-bypassable.
+     - **Ruleset B (Admin-bypassable):** per-category decision-model checks (`decision-model / *`)
+       block merges immediately for builders, while `@athurdekoos` alone can override a false
+       positive or model outage without weakening deterministic rules.
+4. **Tailored `bouncer-judge` builder and eval kit.**
+   - `bouncer-judge` uses native GitHub Issues (`bouncer-judge#29`–`#82`+), a minimal parallel
+     worktree/guard/PR kit (`just check`, `just agent`, `just pr`), and a local fixture-repo plus
+     live decision-model eval runner (`just eval`). Live eval API keys stay container-only outside
+     git in `~/.config/bouncer-judge/eval.env` (mode `0600`, guarded by `gitleaks`; Mia declined a
+     separate spend cap on 8 December 2026).
