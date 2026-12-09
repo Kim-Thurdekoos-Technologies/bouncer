@@ -6,7 +6,7 @@
 
 ## Decision
 
-On 5 December 2026 Mia chose native Rust privacy gating (Q1), kept I-02/I-03/O-09, deferred I-04, and ruled AI never blocks (Q2). On 6 December 2026 she adopted the System-One classifier harness.
+On 5 December 2026 Mia chose native Rust privacy gating (Q1), kept I-02/I-03/O-09, deferred I-04, and kept runtime proposal AI advice non-blocking (Q2). On 6–8 December 2026 she adopted hosted Fastino GLiDE (`fastino/GLiDE`, `glide_ro27`, `store: false`) for classifiers while moving GitHub PR decision-model checks into `bouncer-judge`.
 
 ## Done when
 
@@ -26,5 +26,4 @@ On 5 December 2026 Mia chose native Rust privacy gating (Q1), kept I-02/I-03/O-0
 ## Open questions for Mia
 
 - Should send receipts store metadata and hashes, or encrypted masked text?
-- Which live CLI or API providers come first?
-- Should `noul`/`choice`/`score` target a dedicated decision-model service first or structured LLM outputs alongside Claude Code and Codex?
+- Which writing-model CLI or API providers should land alongside Fastino GLiDE first?

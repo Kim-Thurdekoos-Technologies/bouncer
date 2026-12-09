@@ -135,12 +135,12 @@ The narrow token and the network rules are set for the sandbox `claude-bouncer` 
 other sandbox that works on this folder is outside them, until it is given the same.
 
 **Superseded on 6–8 December 2026 (Pacific time), see [ADR 0005](docs/adr/0005-builder-identity-and-judge-enforcement.md).**
-`claude-bouncer` and `shell-bouncer` were retired on 8 December 2026 in favor of two hardened
-Antigravity (`agy`) sandboxes under `~/dev/bouncer-parent/`: `agy-bouncer` (`bouncer` only,
-`workflows: write` off) and `agy-bouncer-judge` (`bouncer-judge` only, `workflows: write` on). Both
-use `athurdekoos-bot` with separate single-repo fine-grained PATs, fresh container-only signing
-keys, global `ssh.agentForwardingEnabled = false`, and per-sandbox SSH/port-443/Cloudflare/Gmail
-deny rules. `HANDOFF.md` and `LOG.md` now live in `~/dev/bouncer-parent/` outside both git repos.
+`claude-bouncer` and legacy sandboxes were retired in favor of two hardened Antigravity (`agy`)
+sandboxes under `~/dev/bouncer-parent/`: `shell-bouncer` (`bouncer` only, `workflows: write` off)
+and `shell-bouncer-judge` (`bouncer-judge` only, `workflows: write` on). Both use `athurdekoos-bot`
+with separate single-repo fine-grained PATs, fresh container-only signing keys, global
+`ssh.agentForwardingEnabled = false`, and per-sandbox SSH/port-443/Cloudflare/Gmail deny rules.
+`HANDOFF.md` and `LOG.md` now live in `~/dev/bouncer-parent/` outside both git repos.
 
 ## Stage 3: the agent's kit
 
@@ -160,11 +160,9 @@ deny rules. `HANDOFF.md` and `LOG.md` now live in `~/dev/bouncer-parent/` outsid
 - **The tools.** `scripts/setup.sh` also installs `cargo-insta`, `cargo-llvm-cov`, `gitleaks`,
   `shellcheck` and `actionlint`, and warns when signing is off. `cargo-mutants` was there
   already.
-- **Red, then green, for Rust.** `just red` and `just green` (`scripts/redgreen.sh`) record
-  that a named test failed before the code and passed after it. They refuse a "red" that
-  passes, a name that matches no test, a "green" with nothing changed, and a "green" from a
-  test file that was edited. It is an aid for the builder and not a lock. Its tests are a step
-  of the checks.
+- **Red, then green, for Rust (retired 8 December 2026).** `just red` and `just green`
+  (`scripts/redgreen.sh`) were initially added in Stage 3 and later removed in `bouncer-judge#86`
+  and `bouncer#290` as redundant alongside `cargo-mutants` in `bouncer-judge`.
 - **The builder was told.** The session in the sandbox read a note about the narrow token, the
   judge, signing and `just pr`, and answered each point.
 - **The kit works from a clean clone.** On 4 December 2026 the session in the sandbox ran
@@ -256,14 +254,16 @@ On 5 December 2026 Mia initially settled the question as non-blocking determinis
 **8 December 2026** Mia superseded that rule for GitHub PR checks in [ADR 0005](docs/adr/0005-builder-identity-and-judge-enforcement.md):
 
 - **Split Rulesets on `main`:** Ruleset A (zero-bypass) enforces deterministic checks
-  (`judge / verdict` / `deterministic / *`); Ruleset B (Admin-bypassable) enforces PyTorch/NumPy-style
-  per-category decision-model Check Runs (`decision-model / *`) that **block immediately** for
-  builders while letting `@athurdekoos` alone override a false positive or API outage.
+  (`judge / verdict`, `deterministic / *`); Ruleset B (Admin-bypassable) enforces PyTorch/NumPy-style
+  per-category Fastino GLiDE Check Runs (`decision-model / *`: `promise-match`, `scope-discipline`,
+  `pr-description-match`, `mutant-triage`) that **block immediately** for builders while letting
+  `@athurdekoos` alone override a false positive or API outage.
 - **Deterministic checks stay primary:** The [slice contract](docs/done-when-contract.md)
-  (`approved-to-build`, frozen `Done when` selectors, `cargo-mutants`) and planned whole-engine
-  requirements grade and multi-builder round checks remain deterministic and non-bypassable. Judge
-  and decision-model epics now live natively in `bouncer-judge` (`bouncer-judge#29`–`#82`+). Earlier
-  model-verdict and model-impact issues (`#66`–`#69` and `#83`–`#86`) remain closed in `bouncer`.
+  (`approved-to-build`, frozen `Done when` selectors, `cargo-mutants`) and consolidated whole-engine
+  requirements grade (D-01, `bouncer-judge#44`) remain deterministic and non-bypassable in
+  `bouncer-judge` (D-02 deferred in `bouncer-judge#58`–`#61`). Judge and decision-model epics live
+  natively in `bouncer-judge` (`bouncer-judge#29`–`#82`). Earlier model-verdict and model-impact
+  issues (`#66`–`#69` and `#83`–`#86`) remain closed in `bouncer`.
 
 ### The shape diff comment on a pull request
 
@@ -283,24 +283,25 @@ Only for reading? What ever is easier". She then asked for it to be in this plan
 
 ## Stages 5 and 6, in short
 
-These are a proposal. They get their own detail when Mia accepts them.
+Stage 5 is underway (`checking-module-core`, `store-01`, `workflow-01`, and `workflow-04` merged).
 
-- **The white room:** builders never open Stage Manager's code. Proj-mgmt is not mounted in
-  their sandbox. They get the description, Mia's decisions, and the results of the old tests.
-- **Stage 5:** the checking module is built first.
-- **Stage 6:** each slice is one worktree and one pull request. It is reviewed as it lands. It
-  comes to Mia after two rounds of fixes at most.
+- **White room lifted (8 December 2026):** Mia dropped the white-room restriction (*"you can drop
+  the clean room model, at this point you don't need it"*). Builder sandboxes still mount only
+  their own repo for clean isolation.
+- **Stage 5:** `bouncer-core` (checking module and workflow engine), `bouncer-store` (SQLite unified
+  event log), and `bouncer-cli`.
+- **Stage 6:** `bouncer-privacy` (native Rust privacy gate + Fastino GLiDE classifier harness) and
+  `bouncer-proposal`, built one slice per worktree and pull request.
 
 ## Who does what
 
 - **The strategic coordinator session** (on Mia's Mac, in `~/dev/bouncer-parent/`) keeps
   `HANDOFF.md` and `LOG.md` outside both repositories, coordinates cross-repo SHA-pin handshakes,
-  manages sandbox provisioning and GitHub rulesets on Mia's word, and never opens Stage Manager's
-  code (`~/dev/proj-mgmt/`).
-- **The `agy-bouncer` sandbox** (`athurdekoos-bot`, PAT #1, mounts `bouncer/` only) runs parallel
+  and manages sandbox provisioning and GitHub rulesets on Mia's word.
+- **The `shell-bouncer` sandbox** (`athurdekoos-bot`, PAT #1, mounts `bouncer/` only) runs parallel
   Rust builders in `.claude/worktrees/<name>` via `just agent`.
-- **The `agy-bouncer-judge` sandbox** (`athurdekoos-bot`, PAT #2, mounts `bouncer-judge/` only)
-  runs parallel judge builders on native GitHub Issues (`bouncer-judge#29`–`#82`+) and local
-  fixture/live evals (`just eval`).
+- **The `shell-bouncer-judge` sandbox** (`athurdekoos-bot`, PAT #2, mounts `bouncer-judge/` only)
+  runs parallel judge builders on native GitHub Issues (`gh issue list --label ready`) and local
+  fixture/live Fastino GLiDE evals (`just eval`).
 - **Mia (`@athurdekoos`)** decides, sets GitHub policy, and merges every pull request by hand (or
   explicitly authorizes a named PR merge).

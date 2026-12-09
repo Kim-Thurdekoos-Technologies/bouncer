@@ -2,7 +2,7 @@
 
 ## Outcome
 
-`bouncer-privacy` adds a stateless System-One classifier for `bouncer-proposal` and dev advisory checks with typed `noul`, `choice`, and `score` replies, pinned templates, and parallel fan-out.
+`bouncer-privacy` adds a stateless System-One classifier (backed by Fastino GLiDE) for `bouncer-proposal` with typed `noul`, `choice`, and `score` replies, pinned templates, and parallel fan-out.
 
 ## Done when
 
@@ -17,7 +17,7 @@
 
 ## Not in this slice
 
-- Proposal prompts or dev matrix workflows.
+- Proposal prompts or GitHub CI decision-model checks (owned standalone by `bouncer-judge`).
 - Blocking AI checks or multi-turn loops.
 
 ## Read first
