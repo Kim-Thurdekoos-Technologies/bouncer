@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""PreToolUse guard capping merge-review rounds, docs-only fan-out, nested/total subagents, and Antigravity lens model.
+"""PreToolUse guard capping merge-review rounds, docs-only fan-out, and Antigravity nested subagents.
 
 Supports Antigravity (--antigravity: JSON stdout, exit 0) and Claude Code (--claude: exit 0/2).
+Caps-only: does not rewrite subagent models, and does not count non-review subagents against the
+review subagent session limit.
 """
 from __future__ import annotations
 
@@ -25,23 +27,18 @@ REFUTER_ROLE_RE = re.compile(r"refut", re.I)
 REFUTER_PROMPT_RE = re.compile(r"merge-refuter|\*\*REFUTED\*\*", re.I)
 PROMPT_REV_RE = re.compile(r"(?:evidence\s+folder\s*:|merge-lens|merge-refuter)", re.I)
 CTX_REV_RE = re.compile(r"(?:\blens\b|\bverdict\b|change\.diff|tree\s+hash)", re.I)
-VALID_MODELS = frozenset({"flash", "flash_lite", "pro"})
 
 MAX_ROUNDS, MAX_CODE_LENSES, MAX_DOCS_LENSES, MAX_REFUTERS = 2, 4, 1, 4
 _ms = os.environ.get("BOUNCER_MAX_SESSION_SUBAGENTS", "").strip()
 MAX_SESSION = int(_ms) if _ms.isdigit() and int(_ms) > 0 else 32
-_rm = os.environ.get("BOUNCER_REVIEW_MODEL", "flash").strip()
-FAST_MODEL = _rm if _rm in VALID_MODELS else ""
 MAX_FILE_BYTES = 65536
 
 
-def _emit(is_agy: bool, decision: str, reason: str = "", overwrite: dict[str, Any] | None = None) -> int:
+def _emit(is_agy: bool, decision: str, reason: str = "") -> int:
     if is_agy:
         out: dict[str, Any] = {"decision": decision}
         if reason:
             out["reason"] = reason
-        if overwrite:
-            out["overwrite"] = overwrite
         sys.stdout.write(json.dumps(out, separators=(",", ":")) + "\n")
         return 0
     if decision == "deny":
@@ -114,6 +111,19 @@ def _inspect_evidence(prompt: str, cwd: str, workspaces: list[str]) -> tuple[str
     return pr_key, pr_label, tree, docs_only, extra_ok, ""
 
 
+def _is_review_call(type_name: str, role: str, prompt: str) -> bool:
+    tn = type_name.lower()
+    if tn in {"merge-lens", "merge-refuter"}:
+        return True
+    if ROLE_RE.search(role) or EV_ANCHOR_RE.search(prompt):
+        return True
+    if tn == "research":
+        return False
+    return bool(PROMPT_REV_RE.search(prompt)) or (
+        ".bouncer-dev/review/" in prompt and bool(CTX_REV_RE.search(prompt))
+    )
+
+
 def main(argv: list[str]) -> int:
     forced = True if "--antigravity" in argv else (False if "--claude" in argv else None)
     unknown = [a for a in argv if a not in {"--antigravity", "--claude"}]
@@ -134,22 +144,24 @@ def main(argv: list[str]) -> int:
         if not isinstance(tc, dict) or not isinstance(tc.get("args"), dict):
             return _emit(True, "deny", "review-guard: hook input missing toolCall.args.")
         call_id, args = str(tc.get("id") or ""), tc["args"]
-        type_name, role, prompt, model = (str(args.get(k) or "") for k in ("TypeName", "Role", "Prompt", "Model"))
+        type_name, role, prompt = (str(args.get(k) or "") for k in ("TypeName", "Role", "Prompt"))
         conv_id, root_id = str(payload.get("conversationId") or ""), str(payload.get("rootConversationId") or payload.get("conversationId") or "default")
         cwd, ws_raw = str(payload.get("cwd") or ""), payload.get("workspacePaths")
         workspaces = [str(w) for w in ws_raw if isinstance(w, str)] if isinstance(ws_raw, list) else []
+        if conv_id and root_id and conv_id != root_id:
+            return _emit(True, "deny", "review-guard: nested subagents are blocked. Return findings to the caller.")
     else:
         ti = payload.get("tool_input")
         if not isinstance(ti, dict):
             return _emit(False, "deny", "review-guard: hook input missing tool_input.")
         call_id, type_name = str(payload.get("tool_use_id") or ""), str(ti.get("subagent_type") or ti.get("type") or "")
-        role, prompt, model = str(ti.get("description") or ti.get("name") or ""), str(ti.get("prompt") or ""), str(ti.get("model") or "")
-        conv_id = root_id = str(payload.get("session_id") or "default")
+        role, prompt = str(ti.get("description") or ti.get("name") or ""), str(ti.get("prompt") or "")
+        root_id = str(payload.get("session_id") or "default")
         cwd = str(payload.get("cwd") or "")
         workspaces = [cwd] if cwd else []
 
-    if conv_id and root_id and conv_id != root_id:
-        return _emit(is_agy, "deny", "review-guard: nested subagents are blocked. Return findings to the caller.")
+    if not _is_review_call(type_name, role, prompt):
+        return _emit(is_agy, "allow")
 
     custom = os.environ.get("BOUNCER_REVIEW_GUARD_STATE_DIR", "").strip()
     sdir = Path(custom) if custom else Path(tempfile.gettempdir()) / f"bouncer-review-guard-{os.getuid()}"
@@ -171,30 +183,21 @@ def main(argv: list[str]) -> int:
                 return _emit(is_agy, "deny", "review-guard: guard state file is unreadable or corrupt; start a fresh session.")
         if call_id and call_id in state["seen_calls"]:
             c = state["seen_calls"][call_id]
-            return _emit(is_agy, str(c.get("decision", "allow")), str(c.get("reason", "")), c.get("overwrite"))
+            return _emit(is_agy, str(c.get("decision", "allow")), str(c.get("reason", "")))
 
-        def finish(decision: str, reason: str = "", overwrite: dict[str, Any] | None = None) -> int:
+        def finish(decision: str, reason: str = "") -> int:
             if call_id:
                 seen = state["seen_calls"]
-                seen[call_id] = {"decision": decision, "reason": reason[:300], "overwrite": overwrite}
+                seen[call_id] = {"decision": decision, "reason": reason[:300]}
                 while len(seen) > 200:
                     seen.pop(next(iter(seen)))
             tmp = state_path.with_suffix(".tmp")
             tmp.write_text(json.dumps(state, sort_keys=True), encoding="utf-8")
             os.replace(tmp, state_path)
-            return _emit(is_agy, decision, reason, overwrite)
+            return _emit(is_agy, decision, reason)
 
         if state["total"] >= MAX_SESSION:
-            return finish("deny", f"review-guard: session subagent limit reached ({state['total']}/{MAX_SESSION}). Stop and report to Mia.")
-
-        is_review = (
-            type_name.lower() in {"merge-lens", "merge-refuter"}
-            or bool(ROLE_RE.search(role) or PROMPT_REV_RE.search(prompt))
-            or (".bouncer-dev/review/" in prompt and bool(CTX_REV_RE.search(prompt)))
-        )
-        if not is_review:
-            state["total"] += 1
-            return finish("allow")
+            return finish("deny", f"review-guard: session review subagent limit reached ({state['total']}/{MAX_SESSION}). Stop and report to Mia.")
 
         is_refuter = type_name.lower() == "merge-refuter" or bool(REFUTER_ROLE_RE.search(role) or REFUTER_PROMPT_RE.search(prompt))
         pr_key, pr_label, tree, docs_only, extra_ok, err = _inspect_evidence(prompt, cwd, workspaces)
@@ -217,8 +220,7 @@ def main(argv: list[str]) -> int:
 
         pr[bucket][tree] = used + 1
         state["total"] += 1
-        overwrite = {"Model": FAST_MODEL} if (is_agy and FAST_MODEL and model in {"", "inherit", "pro"} and model != FAST_MODEL) else None
-        return finish("allow", overwrite=overwrite)
+        return finish("allow")
 
 
 if __name__ == "__main__":

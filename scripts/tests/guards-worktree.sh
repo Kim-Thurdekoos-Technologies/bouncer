@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests .claude/hooks/worktree-guard.sh and .agents/hooks/worktree-guard.sh.
+# Tests unified .claude/hooks/worktree-guard.sh for both Claude Code and Antigravity.
 # Runs in a temporary repository made by scripts/tests/guard-helpers.sh.
 #
 # Exit code: 0 every test passed, 1 at least one did not.
@@ -123,8 +123,8 @@ says "does not exist"
 check 2 "refused when session folder is non-git and cwd is another worktree" \
   edit "$two/a.txt" "$two" "$tmp/nongit"
 
-echo "Antigravity worktree-guard.sh"
-agy_wt="./hooks/worktree-guard.sh"
+echo "Antigravity unified worktree-guard.sh"
+agy_wt=$(jq -er '."bouncer-guards".PreToolUse[] | select(.matcher == "edit_file|write_file") | .hooks[0].command' "$repo/.agents/hooks.json")
 other_repo="$tmp/other-repo"
 nongit="$tmp/nongit"
 mkdir -p "$other_repo" "$nongit"

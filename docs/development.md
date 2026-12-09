@@ -128,20 +128,6 @@ every kind of mount, and a missed event would be a missed check.
 To keep it running on a server, start it in `tmux`, or as a systemd user service whose
 command is `just watch` in the checkout.
 
-## Agent stop hooks
-
-`.claude/settings.json` registers `.claude/hooks/stop-gate.sh`. When Claude is about to end
-its turn, the hook asks `scripts/status.sh --wait 90`. If the checks fail on the files as
-they are, Claude is sent back to work with the failing output in front of it.
-
-`.agents/hooks.json` registers `.agents/hooks/stop-gate.sh` for Antigravity (`agy`). That
-adapter translates Antigravity's JSON payload and delegates to `.claude/hooks/stop-gate.sh`.
-It skips non-normal stops such as `USER_CANCELED` or `ERROR`, and checks `continuationActive`
-so it never loops twice.
-
-Both hooks do nothing when no watcher is running, so they cost nothing in a session that is
-only a conversation. They send the agent back once and not twice in a row.
-
 ## Build speed
 
 - `.cargo/config.toml` puts the intermediate build files outside the repository, in one
@@ -196,23 +182,16 @@ Three guards keep work in the worktrees:
 
 | Guard | What it refuses | What it cannot stop |
 |---|---|---|
-| `.claude/hooks/worktree-guard.sh` (and `.agents/hooks/worktree-guard.sh` for Antigravity) | An edit by Claude's Edit, Write or NotebookEdit tool, or Antigravity's `edit_file` or `write_file` tool, outside the session's own worktree. | A file written by a shell command. |
+| `.claude/hooks/worktree-guard.sh` (shared by Claude Code and Antigravity) | An edit by Claude's Edit, Write or NotebookEdit tool, or Antigravity's `edit_file` or `write_file` tool, outside the session's own worktree. | A file written by a shell command. |
 | `scripts/guard.sh commit` (pre-commit) | A commit on `main`, and in the sandbox any commit in the main checkout. | `git commit --no-verify`, a fast-forward `git merge`, `git branch -f`. |
 | `scripts/guard.sh push` (pre-push) | A push that changes `main` on the remote. | `git push --no-verify`. |
 
 Only branch rules on GitHub cannot be skipped from this machine. They are set. The section
-"GitHub" below says what they hold and what they do not.
-
-One more guard is not about worktrees: it keeps agents from filing issues by hand.
-`.claude/hooks/issue-guard.sh` refuses a command for Claude's Bash tool that holds `gh issue
-create` or `gh issue new`, even as words in text. `.agents/hooks/issue-guard.sh` delegates
-Antigravity's `run_command` tool to the same check. Neither can stop a variable in place of
-`gh`, `gh api`, a `gh` alias, a script that calls `gh`, or a session started elsewhere.
+"GitHub" below says what they hold and what they do not. Sandbox tokens hold `issues: read` only,
+so GitHub enforces issue creation/editing server-side (no local `issue-guard` hook is needed).
 
 A session that was started in the main checkout has no worktree. The edit guard lets it
-write only to `.bouncer-dev/` there, until its current folder is inside a worktree. The stop
-hook judges the checkout a session was started in. It follows a session into a worktree only
-when the session was started in the main checkout.
+write only to `.bouncer-dev/` there, until its current folder is inside a worktree.
 
 Build directories are per checkout, so agents do not block each other. Results are filed by
 tree hash, and each worktree has its own `.bouncer-dev/`. Each worktree costs two build
@@ -226,10 +205,8 @@ single suite can be run directly:
 
 - `scripts/tests/guards-config.sh` — `.claude/settings.json` and `.agents/` configuration.
 - `scripts/tests/guards-git-hooks.sh` — `scripts/guard.sh` and `.githooks/`.
-- `scripts/tests/guards-issue.sh` — Claude and Antigravity `issue-guard.sh`.
-- `scripts/tests/guards-review.sh` — `review-guard` hooks and `scripts/review-evidence.sh` round caps.
-- `scripts/tests/guards-stop-gate.sh` — Claude and Antigravity `stop-gate.sh`.
-- `scripts/tests/guards-worktree.sh` — Claude and Antigravity `worktree-guard.sh`.
+- `scripts/tests/guards-review.sh` — `review-guard.py` (caps-only, scoped to review subagents) and `scripts/review-evidence.sh` round caps.
+- `scripts/tests/guards-worktree.sh` — unified Claude and Antigravity `worktree-guard.sh`.
 
 Parallel sessions add or edit tests in their guard's own `guards-<topic>.sh` file, so
 separate changes do not collide on a single file.

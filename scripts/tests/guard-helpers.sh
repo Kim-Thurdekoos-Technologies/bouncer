@@ -2,12 +2,10 @@
 # Its name intentionally does not match guards-*.sh so scripts/tests/guards.sh does not run it.
 #
 #   init_guard_repo   commits the temp repo, pushes main to origin, and adds worktrees one, two, one-b
-#   make_nojq         builds $tmp/nojq holding only bash and cat
-#   agy_decision      runs an Antigravity hook from DIR (default: $one/.agents) and checks JSON decision
-#   agy_nojq          runs an Antigravity hook with PATH=$tmp/nojq and checks JSON with a jq expression
+#   make_nojq         builds $tmp/nojq holding only sh, bash and cat
+#   agy_decision      runs an Antigravity hook command from DIR (default: $one/.agents) and checks JSON decision
+#   agy_nojq          runs an Antigravity hook command with PATH=$tmp/nojq and checks JSON with a jq expression
 #   agy_edit_payload  builds an Antigravity PreToolUse payload for edit_file or write_file
-#   agy_cmd_payload   builds an Antigravity PreToolUse payload for run_command
-#   agy_stop_payload  builds an Antigravity Stop payload
 # shellcheck source=scripts/tests/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -26,15 +24,15 @@ init_guard_repo() {
 make_nojq() {
   local t
   mkdir -p "$tmp/nojq"
-  for t in bash cat; do
+  for t in sh bash cat git dirname; do
     ln -sf "$(command -v "$t")" "$tmp/nojq/$t"
   done
 }
 
-# Helpers run from DIR (default: worktree one's .agents/), matching Antigravity's hook CWD.
+# Helpers run via sh -c from DIR (default: worktree one's .agents/), matching Antigravity's hook execution.
 agy_decision() {
-  local want=$1 what=$2 script=$3 payload=$4 dir=${5:-$one/.agents} out rc
-  out=$(cd "$dir" && printf '%s' "$payload" | "$script")
+  local want=$1 what=$2 cmd=$3 payload=$4 dir=${5:-$one/.agents} out rc
+  out=$(cd "$dir" && printf '%s' "$payload" | sh -c "$cmd")
   rc=$?
   printf '%s\n' "$out" > "$tmp/out"
   if [ "$rc" = 0 ] && printf '%s' "$out" | jq -se --arg w "$want" \
@@ -47,8 +45,8 @@ agy_decision() {
 }
 
 agy_nojq() {
-  local want=$1 what=$2 script=$3 expr=$4 out rc
-  out=$(cd "$one/.agents" && env PATH="$tmp/nojq" "$script" < /dev/null)
+  local want=$1 what=$2 cmd=$3 expr=$4 out rc
+  out=$(cd "$one/.agents" && env PATH="$tmp/nojq" sh -c "$cmd" < /dev/null)
   rc=$?
   if [ "$rc" = 0 ] && printf '%s' "$out" | jq -e --arg w "$want" "$expr" > /dev/null 2>&1; then
     echo "  ok    $what"
@@ -61,13 +59,4 @@ agy_nojq() {
 agy_edit_payload() {
   jq -n --arg t "$1" --arg f "$2" --arg c "$3" --arg w "${4:-$3}" \
     '{hookEventName: "PreToolUse", cwd: $c, workspacePaths: [$w], toolCall: {id: "t1", name: $t, args: {Path: $f}}}'
-}
-
-agy_cmd_payload() {
-  jq -n --arg c "$1" '{hookEventName: "PreToolUse", cwd: ".", workspacePaths: ["."], toolCall: {id: "t1", name: "run_command", args: {CommandLine: $c}}}'
-}
-
-agy_stop_payload() {
-  jq -n --arg w "$1" --arg c "$2" --argjson a "${3:-false}" --arg r "${4:-NO_TOOL_CALL}" \
-    '{hookEventName: "Stop", workspacePaths: [$w], cwd: $c, continuationActive: $a, terminationReason: $r}'
 }

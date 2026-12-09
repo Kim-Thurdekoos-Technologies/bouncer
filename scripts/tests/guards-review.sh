@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests .claude/hooks/review-guard.py, .agents/hooks/review-guard.sh, and scripts/review-evidence.sh round caps.
+# Tests unified .claude/hooks/review-guard.py (caps-only, scoped to review subagents) and
+# scripts/review-evidence.sh round caps.
 # Runs in a temporary repository made by scripts/tests/guard-helpers.sh.
 #
 # Exit code: 0 every test passed, 1 at least one did not.
@@ -11,7 +12,7 @@ init_guard_repo
 make_nojq
 
 echo "review-guard hooks and review-evidence round cap"
-agy_rev="./hooks/review-guard.sh"
+agy_rev=$(jq -er '."bouncer-guards".PreToolUse[] | select(.matcher == "invoke_subagent") | .hooks[0].command' "$repo/.agents/hooks.json")
 export BOUNCER_REVIEW_GUARD_STATE_DIR="$tmp/rev-state"
 t1="1111111111111111111111111111111111111111"
 t2="2222222222222222222222222222222222222222"
@@ -30,7 +31,8 @@ agy_sub() {
 for i in 1 2 3 4; do
   agy_decision allow "code PR round 1 lens $i allowed (40-hex dir)" "$agy_rev" "$(agy_sub "r1-$i" merge-lens "Lens $i" "Evidence folder: $one/.bouncer-dev/review/$t1")"
 done
-says '"overwrite":{"Model":"flash"}'
+cp "$tmp/out" "$tmp/r1.json"
+check 0 "caps-only review-guard does not rewrite inherit model" jq -e 'has("overwrite") | not' "$tmp/r1.json"
 agy_decision allow "replaying same toolCall.id is idempotent" "$agy_rev" "$(agy_sub "r1-1" merge-lens "Lens 1" "Evidence folder: $one/.bouncer-dev/review/$t1")"
 agy_decision deny "5th lens in round 1 is refused" "$agy_rev" "$(agy_sub "r1-5" merge-lens "Lens 5" "Evidence folder: $one/.bouncer-dev/review/$t1")"
 says "per-round limit"
@@ -38,9 +40,9 @@ for i in 1 2 3 4; do
   agy_decision allow "refuter $i uses separate refuters bucket" "$agy_rev" "$(agy_sub "rf-$i" merge-refuter "Check $i" "Evidence folder: $one/.bouncer-dev/review/$t1")"
 done
 agy_decision deny "5th refuter in round 1 is refused" "$agy_rev" "$(agy_sub "rf-5" self "Check 5" "**REFUTED** Evidence folder: $one/.bouncer-dev/review/$t1")"
-agy_decision allow "code PR round 2 allowed (grouped by checkout)" "$agy_rev" "$(agy_sub "r2-1" merge-lens "Lens 1" "Evidence folder: .bouncer-dev/review/$t2" flash_lite)"
+agy_decision allow "code PR round 2 allowed with explicit pro model preserved" "$agy_rev" "$(agy_sub "r2-1" merge-lens "Lens 1" "Evidence folder: .bouncer-dev/review/$t2" pro)"
 cp "$tmp/out" "$tmp/rev.json"
-check 0 "explicit flash_lite model is not overwritten" jq -e 'has("overwrite") | not' "$tmp/rev.json"
+check 0 "explicit pro model is not overwritten" jq -e 'has("overwrite") | not' "$tmp/rev.json"
 agy_decision deny "code PR round 3 refused on 3rd 40-hex tree" "$agy_rev" "$(agy_sub "r3-1" merge-lens "Lens 1" "Evidence folder: $one/.bouncer-dev/review/$t3")"
 says "2/2 blind review rounds"
 printf '| Review round | 3 of 2 (extra round approved) |\n' >> "$one/.bouncer-dev/review/$t3/evidence.md"
@@ -48,7 +50,11 @@ agy_decision allow "Mia-approved extra round in evidence.md is allowed" "$agy_re
 agy_decision allow "docs-only PR allows 1 reviewer" "$agy_rev" "$(agy_sub "d1-1" merge-lens "Reviewer" "Evidence folder: $two/.bouncer-dev/review/$t1" inherit root1 root1 "$two")"
 agy_decision deny "docs-only PR refuses 2nd lens" "$agy_rev" "$(agy_sub "d1-2" merge-lens "Lens 2" "Evidence folder: $two/.bouncer-dev/review/$t1" inherit root1 root1 "$two")"
 says "Markdown files"
-agy_decision allow "non-review subagent bypasses review cap without model overwrite" "$agy_rev" "$(agy_sub "nr-1" research "Explorer" "read docs" inherit root1 root1 "$two")"
+agy_decision deny "research with Evidence folder anchor cannot bypass docs-only review cap" \
+  "$agy_rev" "$(agy_sub "d1-3" research "Combined Reviewer" "Evidence folder: $two/.bouncer-dev/review/$t1" inherit root1 root1 "$two")"
+says "Markdown files"
+agy_decision allow "research mentioning merge-lens, merge-refuter, and .bouncer-dev/review/ is not misclassified" \
+  "$agy_rev" "$(agy_sub "nr-1" research "Codebase Explorer" "Audit merge-lens, merge-refuter, and .bouncer-dev/review/ docs" inherit root1 root1 "$two")"
 cp "$tmp/out" "$tmp/nr.json"
 check 0 "non-review subagent has no model overwrite" jq -e 'has("overwrite") | not' "$tmp/nr.json"
 agy_decision deny "dot-dot evidence escape is refused" "$agy_rev" "$(agy_sub "esc-1" merge-lens "Lens" "Evidence folder: $one/.bouncer-dev/review/.." flash esc esc "$one")"
@@ -57,9 +63,12 @@ agy_decision deny "outside-workspace evidence folder is refused" "$agy_rev" "$(a
 says "outside the workspace"
 agy_decision deny "nested subagent is refused" "$agy_rev" "$(agy_sub "n1" research "Helper" "hi" flash child1 root1)"
 says "nested subagents"
-BOUNCER_MAX_SESSION_SUBAGENTS=1 agy_decision allow "session cap 1/1 allowed" "$agy_rev" "$(agy_sub "cap1" research "Explorer" "hi" flash capc capc)"
-BOUNCER_MAX_SESSION_SUBAGENTS=1 agy_decision deny "session cap blocks 2nd call" "$agy_rev" "$(agy_sub "cap2" research "Explorer" "hi" flash capc capc)"
-says "session subagent limit"
+BOUNCER_MAX_SESSION_SUBAGENTS=1 agy_decision allow "non-review subagent does not consume session review cap" "$agy_rev" "$(agy_sub "cap-nr1" research "Explorer" "read merge-lens docs" pro capc capc)"
+BOUNCER_MAX_SESSION_SUBAGENTS=1 agy_decision allow "second non-review subagent still allowed under review cap 1" "$agy_rev" "$(agy_sub "cap-nr2" research "Explorer" "read .bouncer-dev/review/" pro capc capc)"
+BOUNCER_MAX_SESSION_SUBAGENTS=1 agy_decision allow "first review subagent allowed under review cap 1" "$agy_rev" "$(agy_sub "cap-r1" merge-lens "Lens 1" "Evidence folder: $one/.bouncer-dev/review/$t1" pro capc capc)"
+BOUNCER_MAX_SESSION_SUBAGENTS=1 agy_decision deny "second review subagent hits review cap 1" "$agy_rev" "$(agy_sub "cap-r2" merge-lens "Lens 2" "Evidence folder: $one/.bouncer-dev/review/$t1" pro capc capc)"
+says "session review subagent limit"
+BOUNCER_MAX_SESSION_SUBAGENTS=1 agy_decision allow "non-review subagent still allowed after review cap reached" "$agy_rev" "$(agy_sub "cap-nr3" research "Explorer" "read docs" pro capc capc)"
 agy_decision deny "malformed review-guard JSON is refused" "$agy_rev" "not json"
 agy_nojq deny "review-guard refuses with valid JSON when python3 is missing" "$agy_rev" '.decision == $w and (.reason | contains("python3"))'
 claude_rev() {

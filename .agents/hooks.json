@@ -3,19 +3,24 @@
     "PreToolUse": [
       {
         "matcher": "edit_file|write_file",
-        "hooks": [{ "type": "command", "command": "./hooks/worktree-guard.sh", "timeout": 10 }]
-      },
-      {
-        "matcher": "run_command",
-        "hooks": [{ "type": "command", "command": "./hooks/issue-guard.sh", "timeout": 10 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -n \"$c\" ] && h=\"$(dirname -- \"$c\")/.claude/hooks/worktree-guard.sh\" && [ -f \"$h\" ] && [ -x \"$h\" ] && exec \"$h\" --antigravity || printf '{\"decision\":\"deny\",\"reason\":\"worktree-guard: could not run main checkout hook.\"}\\n'",
+            "timeout": 10
+          }
+        ]
       },
       {
         "matcher": "invoke_subagent",
-        "hooks": [{ "type": "command", "command": "./hooks/review-guard.sh", "timeout": 10 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -n \"$c\" ] && h=\"$(dirname -- \"$c\")/.claude/hooks/review-guard.py\" && [ -f \"$h\" ] && [ -x \"$h\" ] && command -v python3 >/dev/null 2>&1 && exec python3 -B \"$h\" --antigravity || printf '{\"decision\":\"deny\",\"reason\":\"review-guard: python3 or main checkout hook is unavailable.\"}\\n'",
+            "timeout": 10
+          }
+        ]
       }
-    ],
-    "Stop": [
-      { "type": "command", "command": "./hooks/stop-gate.sh", "timeout": 120 }
     ]
   }
 }
