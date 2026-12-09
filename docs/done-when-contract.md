@@ -1,12 +1,15 @@
 # The deterministic contract between Bouncer and its judge
 
-On 5 December 2026 Mia decided that **AI never blocks anywhere.** On GitHub, branch rules
-enforce a pull request, signed commits, and `bouncer-judge` (`judge / verdict`), while Mia
-merges by hand. Planned checks (deterministic slice verification, whole-engine requirements
-grading, and deterministic multi-builder round checks) also run without AI verdicts. This
-contract defines the deterministic slice form, protected assignment binding, isolated evidence
-collection, and test-strength verification (`issues/done-when/`, slices 01 to 05). No AI model
-is called in `judge / verdict`.
+`judge / verdict` (Ruleset A, zero bypass) is strictly deterministic and never calls an AI model.
+On GitHub, branch rules enforce a pull request, signed merge commits, and `bouncer-judge`
+(`judge / verdict`), while Mia merges by hand. Planned deterministic checks (including the
+consolidated D-01 whole-engine requirements grade in `bouncer-judge#44`) also run without AI
+verdicts. This contract defines the deterministic slice form, protected assignment binding,
+isolated evidence collection, and test-strength verification. On 8 December 2026 Mia added a
+separate Admin-bypassable blocking ruleset (Ruleset B in
+[ADR 0005](adr/0005-builder-identity-and-judge-enforcement.md)) for Fastino GLiDE per-category PR
+Check Runs (`decision-model / *`, tracked in `bouncer-judge#78`–`#82`), running strictly after
+deterministic checks pass without weakening `judge / verdict`.
 
 ## What the planner writes
 

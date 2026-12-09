@@ -248,7 +248,7 @@ a `Needs Review` default column on Project 11). On 5 December 2026 Mia chose a t
 builders start work only on a slice on `main` that Mia has moved to `Ready` on Project 11 or
 labeled `approved-to-build` (note: sandbox builders with repository-only tokens read labels
 via `gh issue list` per [ADR 0003](adr/0003-token-reads-runs.md), so applying
-`approved-to-build` guarantees visibility from `claude-bouncer`). Mia manages Project 11
+`approved-to-build` guarantees visibility from `shell-bouncer`). Mia manages Project 11
 columns (`Needs Review` → `Ready` → `In Progress` → `In Review` → `Done`), gate/status labels
 (`approved-to-build`, `blocked-on-mia`), and workstream grouping labels (`stage-3-tooling`,
 `stage-5-core`, `stage-6-proposal`, `dev-tools`); builders never edit issues or labels.
@@ -270,7 +270,10 @@ The current merge check validates issue **form**. Planning-only PRs (including n
 at least one slice) and closed-epic retirements use GitHub's native `bouncer-require-owner-review`
 gate (no judge-side approval commit required). Binding product PRs to frozen criteria,
 collecting isolated deterministic evidence, and checking test strength are defined in the
-[Done when contract](done-when-contract.md). AI never blocks a merge (decided by Mia on 5 December 2026).
+[Done when contract](done-when-contract.md). Deterministic `judge / verdict` stays zero-bypass and
+calls no AI model; under [ADR 0005](adr/0005-builder-identity-and-judge-enforcement.md) (amended
+8 December 2026), planned Fastino GLiDE `decision-model / *` Check Runs (`bouncer-judge#78`–`#82`)
+block builders under a separate Admin-bypassable ruleset strictly after deterministic checks pass.
 Today's workflow logs contain the CI checks and issue-sync results.
 
 ## Merge review
@@ -340,7 +343,9 @@ short hash gives an empty list and no error). Run `gh run list --commit <sha> --
 and `gh run view <id> --json jobs` on the newest run. Only `judge / verdict` with "completed"
 and "success" is a pass. No run, a run not completed, or any other result is not a verdict.
 
-Automatic PR review by Claude remains an open advisory tooling choice. The checked-in
-workflows run deterministic checks only, and the planned [judge contract](done-when-contract.md)
-is deterministic only; AI never blocks a merge. The repository has no merge queue rule. Code
-security and secret scanning were disabled at the time of this review.
+Automatic PR review by Claude remains an open advisory tooling choice. `judge / verdict` and the
+[Done when contract](done-when-contract.md) remain strictly deterministic and zero-bypass; planned
+Fastino GLiDE `decision-model / *` Check Runs (`bouncer-judge#78`–`#82`) live in a separate
+Admin-bypassable blocking ruleset per [ADR 0005](adr/0005-builder-identity-and-judge-enforcement.md).
+The repository has no merge queue rule. Code security and secret scanning were disabled at the time
+of this review.

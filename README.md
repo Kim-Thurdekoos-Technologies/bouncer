@@ -12,10 +12,10 @@ of rules is held against it, and it comes out only when the checks that count ha
 named person has allowed an exception. [PLAN.md](PLAN.md) plans to build the checking module
 first, in a stage that is still a proposal.
 
-Nothing of the engine is built yet: not the checking module, and not any other module. Since
-4 December 2026 this folder holds the ground to build it on: a Rust workspace with a skeleton, the
-checks, a watcher that keeps the checks running, and a code review procedure. The `bouncer`
-command only prints its version.
+Stage 5 is underway: `crates/bouncer-core` holds the completed checking-module primitives and
+early workflow-engine slices, `crates/bouncer-store` holds the audited bundled `rusqlite` crate
+skeleton, and `crates/bouncer-cli` is the CLI entry point. See [PLAN.md](PLAN.md) and `issues/`
+for the remaining Stage 5 and Stage 6 slices.
 
 | File | What it is |
 |---|---|
@@ -29,8 +29,8 @@ command only prints its version.
 | [docs/adr/](docs/adr/README.md) | Records of decisions that would be hard to undo. |
 
 `HANDOFF.md` and `LOG.md` are the running record. `HANDOFF.md` says where the work stands and what
-Mia decided. `LOG.md` says what happened, entry by entry. Both are kept in the main checkout on
-Mia's Mac and are not in the repository. A clone or a worktree does not have them.
+Mia decided. `LOG.md` says what happened, entry by entry. Both live in `~/dev/bouncer-parent/` on
+Mia's Mac (outside both `bouncer/` and `bouncer-judge/`). A clone or a worktree does not have them.
 
 ## Start
 
@@ -42,8 +42,8 @@ just status   # what the checks found for the files as they are now
 
 Run these commands in separate terminals for the watcher and status. The Linux sandbox
 needs Git, Bash, Rust through `rustup`, `just`, a C compiler, `flock` for the watcher,
-and `jq` for the guard and issue tests. To start an agent with `just agent`, the default
-launcher also expects `tmux`, `nproc` and `claude`. The
+and `jq` for the guard and issue tests. To start an agent with `just agent`, the launcher in
+`shell-bouncer` expects `tmux`, `nproc`, and `agy` (Antigravity) or `claude`. The
 [development guide](docs/development.md#the-tools) lists the tools installed by `just setup`.
 
 ## About the copied pages
