@@ -53,6 +53,9 @@ space_repo="$tmp/repo with spaces"
 mkdir -p "$space_repo/.claude"
 cp -R "$repo/.claude/hooks" "$space_repo/.claude/hooks"
 git -C "$space_repo" init -q -b main .
+git -C "$space_repo" config user.name test
+git -C "$space_repo" config user.email test@example.invalid
+git -C "$space_repo" config commit.gpgsign false
 printf 'hi\n' > "$space_repo/a.txt"
 git -C "$space_repo" add a.txt
 git -C "$space_repo" commit -q -m "init"
