@@ -24,7 +24,7 @@ init_guard_repo() {
 make_nojq() {
   local t
   mkdir -p "$tmp/nojq"
-  for t in sh bash cat; do
+  for t in sh bash cat git dirname; do
     ln -sf "$(command -v "$t")" "$tmp/nojq/$t"
   done
 }

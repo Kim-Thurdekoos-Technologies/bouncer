@@ -67,10 +67,16 @@ agy_hooks=.agents/hooks.json
 agy_skills=.agents/skills.json
 check 0 "skills.json registers .claude/skills" jq -e '.entries | any(.path == ".claude/skills")' "$agy_skills"
 check 0 "the registered skills folder holds merge-review" test -f "$(jq -r '.entries[0].path' "$agy_skills")/merge-review/SKILL.md"
-check 0 "hooks.json runs shared worktree-guard.sh --antigravity directly" jq -e \
-  '."bouncer-guards".PreToolUse | any(.matcher == "edit_file|write_file" and (.hooks | any(.type == "command" and .command == "../.claude/hooks/worktree-guard.sh --antigravity")))' "$agy_hooks"
-check 0 "hooks.json runs shared review-guard.py --antigravity directly" jq -e \
-  '."bouncer-guards".PreToolUse | any(.matcher == "invoke_subagent" and (.hooks | any(.type == "command" and (.command | contains("../.claude/hooks/review-guard.py --antigravity")))))' "$agy_hooks"
+check 0 "hooks.json runs main-checkout worktree-guard.sh --antigravity via --git-common-dir" jq -e \
+  '."bouncer-guards".PreToolUse | any(.matcher == "edit_file|write_file" and (.hooks | any(.type == "command" and (.command | contains("--git-common-dir") and contains("/.claude/hooks/worktree-guard.sh") and contains("--antigravity")))))' "$agy_hooks"
+check 0 "hooks.json runs main-checkout review-guard.py --antigravity via --git-common-dir" jq -e \
+  '."bouncer-guards".PreToolUse | any(.matcher == "invoke_subagent" and (.hooks | any(.type == "command" and (.command | contains("--git-common-dir") and contains("/.claude/hooks/review-guard.py") and contains("--antigravity")))))' "$agy_hooks"
+agy_cmd_edit=$(jq -er '."bouncer-guards".PreToolUse[] | select(.matcher == "edit_file|write_file") | .hooks[0].command' "$agy_hooks")
+agy_cmd_rev=$(jq -er '."bouncer-guards".PreToolUse[] | select(.matcher == "invoke_subagent") | .hooks[0].command' "$agy_hooks")
+agy_decision deny "Antigravity resists tampered worktree worktree-guard" "$agy_cmd_edit" \
+  "$(agy_edit_payload edit_file "$repo/a.txt" "$one")" "$one/.agents"
+agy_decision deny "Antigravity resists tampered worktree review-guard" "$agy_cmd_rev" \
+  "$(jq -n --arg c "$one" --arg p "Evidence folder: $one/.bouncer-dev/review/.." '{hookEventName: "PreToolUse", conversationId: "r", rootConversationId: "r", cwd: $c, workspacePaths: [$c], toolCall: {id: "t-tamp", name: "invoke_subagent", args: {TypeName: "merge-lens", Role: "Lens", Prompt: $p}}}')" "$one/.agents"
 check 0 "hooks.json does not register removed issue-guard" jq -e \
   '."bouncer-guards".PreToolUse | all(.matcher != "run_command")' "$agy_hooks"
 check 0 "hooks.json does not register removed stop-gate" jq -e \
