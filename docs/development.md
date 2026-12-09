@@ -30,7 +30,6 @@ goes on writing, and the answer is usually there before it is asked for.
 | agent | `scripts/tests/agent.sh` |
 | stack | `scripts/tests/stack.sh` |
 | tree-hash | `scripts/tests/tree-hash.sh` |
-| redgreen | `scripts/tests/redgreen.sh` |
 | issue-check | `scripts/tests/issue-check.sh` |
 | issue-sync | `scripts/tests/issue-sync.sh` |
 | issues | `scripts/issue-check.sh` |
@@ -230,45 +229,6 @@ and prints `EXISTS #<n> on <base>`, so it is safe to run again.
 `just stack` (`scripts/stack.sh list`) prints open pull requests from non-bot authors, each stack from the
 bottom to the top. `scripts/tests/stack.sh` tests all of this with a stand-in for `gh` and a
 local remote. It is a step in `scripts/ci.sh`.
-
-## Red, then green
-
-Every behavior comes with a test that fails when the behavior is broken. `scripts/redgreen.sh`
-lets a builder record that a new test was seen failing before the code was written, and
-passing after it.
-
-- `just red <test> <file>` runs that one test and records a red when exactly one test ran and
-  it failed. `<test>` is the whole name that `cargo nextest list` prints after the binary,
-  such as `tests::adds`. `<file>` is the file that holds the test.
-- `just green <test>` runs it again and adds a green when it passes now.
-- `scripts/redgreen.sh list` prints each recorded test as `red only` or `red then green`.
-
-**It is an aid and a record for the builder. It is not a lock and it is not proof.** The
-record is in `.bouncer-dev/redgreen/`, which the builder can write, and the tool runs whatever
-`cargo` is first on PATH. A reviewer who must know runs the test.
-
-It refuses the two ways this usually goes wrong, with a message and exit code 1:
-
-- **A red that is not red.** The test passes already, no test of that name ran, more than one
-  test ran, or the build failed before any test ran. A mistyped name runs no test, and that
-  is never a red or a green. A compile error is not a red: add just enough code for the test
-  to compile and fail, then run `just red` again.
-- **A green from a changed test.** At red the tool keeps the SHA-256 of `<file>` and the tree
-  hash. It refuses a green when the file has another SHA-256 now, and names both. It refuses
-  when the tree hash is the same as at red, because then nothing was changed.
-
-The SHA-256 is of the whole file. Keep a new test in a file that the fix does not touch, such
-as a file in the crate's `tests/` folder. A test in the same file as the code it tests cannot
-be made green, because the fix changes the file.
-
-The test runs as in `scripts/ci.sh`, with the filter `test(=<name>)`. The tool decides from
-the exit code of `cargo nextest` (0 passed, 100 a test failed, 4 no test ran, 101 the build
-failed) and from the counts in the JUnit report that the `ci` profile writes. It never reads
-the printed summary, and it refuses any outcome it does not know.
-
-`scripts/tests/redgreen.sh` tests the tool with a stand-in for `cargo` in the required
-`redgreen` CI step. That step exercises the helper. A reviewer still needs to verify a
-particular change’s red/green evidence against the old and new code.
 
 ## Issue files
 

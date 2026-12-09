@@ -59,8 +59,8 @@ Keep coordinator-written files (`verdict.md`, `pr-body-<name>.md`, and fallback 
 `scratch/` crates) under the main checkout's `.bouncer-dev/` so `worktree-guard.sh` allows them.
 
 1. **Build and commit (builder).** In `<worktree>`, read the slice and `Read first` files
-   (stopping to ask Mia if behavior is unspecified), write failing tests (`just red`),
-   implement the smallest change under about 400 lines, pass `just green` and `just ci` /
+   (stopping to ask Mia if behavior is unspecified), write tests that fail before the fix,
+   implement the smallest change under about 400 lines, pass `just ci` /
    `just status`, and commit signed (`git commit -S`) with
    `Closes-slice: issues/<epic>/<NN>-<slug>.md` alone on one line.
 2. **Independent checks and evidence (coordinator).** Confirm `<worktree>` is clean and on its

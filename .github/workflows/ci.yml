@@ -22,4 +22,4 @@ jobs:
   # runs scripts/ci.sh. To change a check, change it in bouncer-judge first, then move the
   # commit named here. See docs/adr/0002-judge-repository.md.
   judge:
-    uses: Kim-Thurdekoos-Technologies/bouncer-judge/.github/workflows/judge.yml@b4cd8e5ebdcf178690b9c01f1f28bf9a81d35257
+    uses: Kim-Thurdekoos-Technologies/bouncer-judge/.github/workflows/judge.yml@eda3aedbbc91c4e5a914004ee47ff4a01d9e4877
