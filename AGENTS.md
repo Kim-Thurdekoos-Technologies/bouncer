@@ -125,9 +125,9 @@ Review rules, for any reviewer, human or AI:
   which a GitHub job files after a merge to `main`. `docs/` holds the checking module description,
   UI and backend design rules, Stage Manager sketches Mia liked, `development.md`, `research/`,
   and `adr/`. `scripts/` holds the command and hook scripts, with their tests in `tests/`.
-- `.claude/` holds the merge-review skill, its two subagents, and the three hooks. `.agents/`
-  holds Antigravity skill registration and hook adapters for the shared guards. `.githooks/` holds
-  the pre-commit and pre-push hooks that `just setup` installs. `.github/` holds the workflows,
+- `.claude/` holds the merge-review skill, its two subagents, and the shared hooks (`worktree-guard.sh`,
+  `review-guard.py`). `.agents/` holds Antigravity skill and hook registration pointing directly at
+  those shared scripts. `.githooks/` holds the pre-commit and pre-push hooks that `just setup` installs. `.github/` holds the workflows,
   Dependabot, the code owners, and the pull request template. `.bouncer-dev/` holds check results
   and review evidence (not in git; safe to delete).
 
