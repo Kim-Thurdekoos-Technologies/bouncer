@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  checks: write
   issues: read
   pull-requests: read
 
@@ -22,4 +23,6 @@ jobs:
   # runs scripts/ci.sh. To change a check, change it in bouncer-judge first, then move the
   # commit named here. See docs/adr/0002-judge-repository.md.
   judge:
-    uses: Kim-Thurdekoos-Technologies/bouncer-judge/.github/workflows/judge.yml@eda3aedbbc91c4e5a914004ee47ff4a01d9e4877
+    uses: Kim-Thurdekoos-Technologies/bouncer-judge/.github/workflows/judge.yml@40b2005d3bebe9ac44b7e15bb448efb4e625ab1b
+    secrets:
+      FASTINO_API_KEY: ${{ secrets.FASTINO_API_KEY }}
